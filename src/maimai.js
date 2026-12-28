@@ -28,7 +28,7 @@
   'use strict';
   // 版本號：與 build.mjs VERSION 一致（build 會檢查），面板標題顯示；
   // 熱更新版載入的即此檔，看到的版本就是實際跑的版本。
-  var GSB_VERSION = 'v2026.12.28-8p';
+  var GSB_VERSION = 'v2026.12.28-9p';
 
   // ------------------------------------------------------------------
   // 常數（與 maimai_sync.py / config.py 一致）
@@ -46,8 +46,10 @@
   var DIFFICULTY_TABS = DIFFICULTY_DIFFS.map(function (d) { return d[0]; });
   // 同名歌衝突（2026-12-28 使用者定案試行）：同曲名+同譜面+同難度
   // 出現多列（如 Link maimai PLUS / ORANGE 都是 STD MASTER）時，
-  // 只對衝突列補抓版本，單包歌曲欄寫「曲名〈版本〉」區分；其餘列
-  // 照舊不帶版本，單包幾乎不變大。版本名與試算表難度分頁 C 欄一致，
+  // 先看等級：等級不同就標「曲名〈等級〉」區分、不抓版本（如 UTAGE
+  // Wonderland Wars 五列 10?~14?）；等級相同/缺失分不出才補抓版本，
+  // 標「曲名〈版本・等級〉」（如 Link 兩首同 MASTER 12）。其餘列照舊，
+  // 單包幾乎不變大。版本名與試算表難度分頁 C 欄一致、等級比 F 欄，
   // 順序即 NET musicVersion 的 version 編號 0..26。
   var VERSION_PATH = 'record/musicVersion/search/?version=';
   var VERSION_NAMES = ['maimai', 'maimai PLUS', 'GreeN', 'GreeN PLUS',
@@ -188,14 +190,14 @@
     for (var i = 0; i < selectors.length; i++) {
       var node = block.querySelector(selectors[i]);
       if (node) {
-        var found = /(?:1[0-5]|[1-9])(?:\.\d)?\+?/.exec(textOf(node));
+        var found = /(?:1[0-5]|[1-9])(?:\.\d)?\+?\??/.exec(textOf(node));
         if (found) return found[0];
       }
     }
     // 先排除百分比與 DX 分數，避免把分數數字誤判成等級。
     var cleaned = rawText.replace(/\d[\d,]*\s*\/\s*\d[\d,]*/g, ' ');
     cleaned = cleaned.replace(/\d{1,3}\.\d{1,4}\s*%/g, ' ');
-    var m = /(?<!\d)(1[0-5]|[1-9])(?:\.\d)?\+?(?!\d)/.exec(cleaned);
+    var m = /(?<!\d)(1[0-5]|[1-9])(?:\.\d)?\+?\??(?!\d)/.exec(cleaned);
     return m ? m[0] : '';
   }
 
@@ -492,10 +494,12 @@
 
   function scoreToRow(score) {
     var rate = score['達成率'] || '';
-    // 同名衝突列才帶〈版本〉標記（resolveSameNameVersions 標的），
-    // 解析端只拆尾端〈已知版本名〉，曲名含括號不誤判。
+    // 同名衝突列才帶標記（resolveSameNameVersions 標的）：〈等級〉或
+    // 〈版本・等級〉。解析端只拆尾端〈已知版本名/等級〉，曲名含括號不誤判。
     var song = score['歌曲'] || '';
-    if (score['同名版本']) song += '〈' + score['同名版本'] + '〉';
+    var mark = [score['同名版本'], score['同名等級']]
+      .filter(Boolean).join('・');
+    if (mark) song += '〈' + mark + '〉';
     return [
       song, score['譜面'] || '', score['難度'] || '',
       outputRate(rate), // 達成率固定四位小數、純數字不帶 %
@@ -643,11 +647,13 @@
       .join('|');
   }
 
-  // 只對衝突難度逐版掃 musicVersion 頁（version=0..26、該難度 diff），
-  // 以曲名+譜面+成績簽名把版本配回衝突列，全部配到就停。
-  // Link（PLUS=1、ORANGE=4）MASTER 只需掃 version 0..4 共 5 個請求。
-  // 配不到的列不標記（照舊輸出、對列可能撞列但不捏造版本），
-  // 失敗不擋整體抓取。回傳追加請求數。
+  // 同名衝突先看等級（2026-12-29 使用者定）：組內等級全不同且
+  // 非空就標等級區分、零追加請求（UTAGE Wonderland 10?~14? 不再
+  // 掃滿 27 版卡住）；等級相同或缺失分不出，才對該難度逐版掃
+  // musicVersion 頁（version=0..26）以曲名+譜面+成績簽名配版本，
+  // 全部配到就停（Link PLUS=1、ORANGE=4，MASTER 掃 0..4 共 5 請求）。
+  // 掃完仍配不到、但等級在組內唯一者退回標等級；其餘不標記不捏造，
+  // 單版失敗跳過不擋成績。回傳追加請求數。
   function resolveSameNameVersions(scores, fetchPage, baseUrl, progress) {
     var byDiff = findSameNameConflicts(scores);
     var diffs = Object.keys(byDiff);
@@ -656,7 +662,25 @@
     var chain = Promise.resolve();
     diffs.forEach(function (diff) {
       chain = chain.then(function () {
-        var pending = byDiff[diff].slice();
+        // 依同名組分組：等級能分就標等級，只有分不出的組才掃版本。
+        var groups = {};
+        byDiff[diff].forEach(function (score) {
+          var key = norm(score['歌曲']) + '|' + norm(score['譜面']);
+          (groups[key] = groups[key] || []).push(score);
+        });
+        var pending = [];
+        Object.keys(groups).forEach(function (key) {
+          var rows = groups[key];
+          var levels = rows.map(function (r) { return norm(r['等級']); });
+          var distinct = levels.every(Boolean) &&
+            new Set(levels).size === levels.length;
+          if (distinct) {
+            rows.forEach(function (r) { r['同名等級'] = norm(r['等級']); });
+          } else {
+            pending = pending.concat(rows);
+          }
+        });
+        if (!pending.length) return null;
         var diffValue = null;
         DIFFICULTY_DIFFS.forEach(function (pair) {
           if (pair[0].toUpperCase() === diff) diffValue = pair[1];
@@ -678,7 +702,11 @@
                   norm(row['譜面']) === norm(target['譜面']) &&
                   sameNameSignature(row) === sameNameSignature(target);
               });
-              if (hit) target['同名版本'] = VERSION_NAMES[versionIdx];
+              if (hit) {
+                target['同名版本'] = VERSION_NAMES[versionIdx];
+                if (norm(target['等級']))
+                  target['同名等級'] = norm(target['等級']);
+              }
               return !hit;
             });
             return scan(versionIdx + 1);
@@ -687,7 +715,17 @@
             return scan(versionIdx + 1); // 單版失敗跳過，不擋成績
           });
         }
-        return scan(0);
+        return scan(0).then(function () {
+          // 版本配不到但等級組內唯一：退回只標等級，至少分得開。
+          pending.forEach(function (target) {
+            var key = norm(target['歌曲']) + '|' + norm(target['譜面']);
+            var same = groups[key].filter(function (r) {
+              return norm(r['等級']) === norm(target['等級']);
+            });
+            if (norm(target['等級']) && same.length === 1)
+              target['同名等級'] = norm(target['等級']);
+          });
+        });
       });
     });
     return chain.then(function () { return requests; });
