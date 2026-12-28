@@ -5,7 +5,7 @@
 原本分頁（不再寫「資料」分頁），成功後開啟對應個人進度總覽。
 公開版 GameSyncBookmarklet 不含此功能、維持原樣；個人版另外開在這裡。
 
-網站：https://hot-ice-cream.github.io/GameSyncPersonal/ （v2026.12.28-6p）
+網站：https://hot-ice-cream.github.io/GameSyncPersonal/ （v2026.12.28-7p）
 
 ## 寫回規則
 
@@ -26,6 +26,12 @@
   成功，面板會提示；防呆拒寫、密碼錯誤、陣容回寫不記列。
 - 防呆：資料列太少（maimai 成績 <100、CHUNITHM 成績 <50、
   妮姬角色 <50）整包拒寫，避免截斷資料覆蓋正式表。
+- loader 先擋網域（v2026.12.28-7p）：書籤本體先比對 hostname
+  （maimaidx-eng.com／chunithm-net-eng.com／www.blablalink.com，
+  妮姬 /shiftyspad 路徑檢查維持 src 內），網域不對直接顯示導向
+  面板、不載 src（FB 等站 CSP 擋 script 時 src 錯頁面板出不來）；
+  手機短碼錯網域 confirm 後導向。已裝舊書籤要重新拖一次（手機
+  重新複製）才有新 loader，面板熱更新不含 loader 本體。
 - maimai 同名歌衝突（v2026.12.28-6p）：同曲名+同譜面+同難度
   多列（如 Link maimai PLUS / ORANGE）書籤只對衝突列補抓
   musicVersion 版本頁，單包歌曲欄寫「曲名〈版本〉」；中繼只拆
