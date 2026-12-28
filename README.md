@@ -5,7 +5,7 @@
 原本分頁（不再寫「資料」分頁），成功後開啟對應個人進度總覽。
 公開版 GameSyncBookmarklet 不含此功能、維持原樣；個人版另外開在這裡。
 
-網站：https://hot-ice-cream.github.io/GameSyncPersonal/ （v2026.12.28-7p）
+網站：https://hot-ice-cream.github.io/GameSyncPersonal/ （v2026.12.28-8p）
 
 ## 寫回規則
 
@@ -30,7 +30,8 @@
   （maimaidx-eng.com／chunithm-net-eng.com／www.blablalink.com，
   妮姬 /shiftyspad 路徑檢查維持 src 內），網域不對直接顯示導向
   面板、不載 src（FB 等站 CSP 擋 script 時 src 錯頁面板出不來）；
-  手機短碼錯網域 confirm 後導向。已裝舊書籤要重新拖一次（手機
+  手機短碼錯網域 confirm 後導向。載入失敗面板除「開啟安裝頁」
+  外另有「前往官網」連結。已裝舊書籤要重新拖一次（手機
   重新複製）才有新 loader，面板熱更新不含 loader 本體。
 - maimai 同名歌衝突（v2026.12.28-6p）：同曲名+同譜面+同難度
   多列（如 Link maimai PLUS / ORANGE）書籤只對衝突列補抓
