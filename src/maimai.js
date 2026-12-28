@@ -7,7 +7,7 @@
  * 依序抓 home（登入檢查，順手解析卡名與 Rating）、六種難度的 MUSIC GENRE genre=99 頁、
  * 五個稀有度的稱號頁，請求間隔至少 700ms（比照 Python REQUEST_INTERVAL=0.7）。
  * 抓完在頁面上顯示中文面板，只留密碼欄與「更新表格並開啟網頁」：
- * 單包精簡 TSV 寫入試算表「資料」分頁（先清空舊內容），成功後
+ * 單包精簡 TSV 送中繼解析後對列寫回試算表原本分頁，成功後
  * 開啟 maimai 進度總覽。單包依序為
  * [基本資料]／[全曲成績]／[稱號] 三區段（區段標記在 A 欄、下一列是表頭、
  * 區段之間空一列；稱號抓取失敗時省略 [稱號] 區段，面板會顯示警告）。
@@ -28,7 +28,7 @@
   'use strict';
   // 版本號：與 build.mjs VERSION 一致（build 會檢查），面板標題顯示；
   // 熱更新版載入的即此檔，看到的版本就是實際跑的版本。
-  var GSB_VERSION = 'v2026.12.28-2p';
+  var GSB_VERSION = 'v2026.12.28-3p';
 
   // ------------------------------------------------------------------
   // 常數（與 maimai_sync.py / config.py 一致）
@@ -459,7 +459,7 @@
   }
 
   // ------------------------------------------------------------------
-  // 單包精簡組裝（2026-12-27 定案）：全部貼進「資料」分頁 A1，
+  // 單包精簡組裝（2026-12-27 定案）：送中繼解析寫回原本分頁，
   // 依序 [基本資料]／[全曲成績]／[稱號]，標記在 A 欄、下一列表頭、
   // 區段之間空一列。靜態欄位（分類／版本／等級／定數）與可推導欄位
   // （Rank／DX ✦／DX %）不輸出，網站以曲目目錄補齊。
@@ -872,7 +872,7 @@
 
       var hint = document.createElement('div');
       hint.style.cssText = 'margin:6px 0;color:#555';
-      hint.textContent = '輸入密碼後按「更新表格並開啟網頁」，會清空試算表「資料」分頁舊內容後整包寫入，成功後開啟 maimai 進度總覽。';
+      hint.textContent = '輸入密碼後按「更新表格並開啟網頁」，會把成績對列寫回試算表原本分頁（基本資料／各難度／已取得稱號），找不到的列跳過並回報，成功後開啟 maimai 進度總覽。';
       body.appendChild(hint);
 
       if (result.titleError) {
@@ -905,7 +905,11 @@
         updateSheetAndOpenOverview(packTsv, sheetPw.value).then(function (res) {
           submitBtn.disabled = false;
           if (res.ok) {
-            updateStatus.textContent = '已更新表格 ✓ 「資料」分頁寫入 ' + res.rows + ' 列。'
+            updateStatus.textContent = '已更新表格 ✓ 寫回原本分頁，更新 ' + (res.updated || 0) + ' 筆'
+              + (res.added ? '、新增稱號 ' + res.added + ' 筆' : '')
+              + (res.skipped ? '、跳過 ' + res.skipped + ' 筆（' +
+                  (res.skippedNames || []).slice(0, 5).join('、') +
+                  (res.skipped > 5 ? '…' : '') + '）' : '') + '。'
               + (res.opened ? '已開啟 maimai 進度總覽。' : '新分頁被擋下了，請點下方連結開啟總覽。');
             if (!res.opened) overviewLink.style.display = 'inline-block';
           } else {
@@ -922,7 +926,7 @@
 
 
   // 個人版更新表格：同一支 Apps Script、同一組密碼，action
-  // 'maimaiData' 分流寫各自試算表「資料」分頁。Web App URL 已
+  // 'maimaiData' 分流解析單包寫回各自試算表原本分頁。Web App URL 已
   // 內建（使用者要求；倉庫公開、URL 可見，仍需密碼才能寫入），
   // 密碼由面板表單輸入，不保存。
   var SHEET_RELAY_ACTION = 'maimaiData';
@@ -945,7 +949,7 @@
     if (body === 'bad password') return { ok: false, error: '密碼不對（與妮姬陣容回寫同一組密碼）' };
     try {
       var data = JSON.parse(body);
-      if (data && data.ok) return { ok: true, rows: data.rows || 0, game: data.game || 'maimai' };
+      if (data && data.ok) return { ok: true, rows: data.rows || 0, updated: data.updated || 0, skipped: data.skipped || 0, skippedNames: data.skippedNames || [], added: data.added || 0, game: data.game || 'maimai' };
       return { ok: false, error: (data && (data.error || data.message)) || 'Apps Script 回報失敗' };
     } catch (e) {
       return { ok: false, error: 'Apps Script 回應無法解析' +
@@ -969,7 +973,7 @@
       .then(parseSheetRelayResponse)
       .catch(function () {
         return { ok: false, unknown: true,
-          error: '送出後讀不到回應，資料可能已寫入。請開試算表「資料」分頁確認，不要急著重送；若沒寫入，檢查網路與部署權限後再試。' };
+          error: '送出後讀不到回應，資料可能已寫入。請開試算表原本分頁確認，不要急著重送；若沒寫入，檢查網路與部署權限後再試。' };
       });
   }
 

@@ -7,7 +7,7 @@
  * Linked VERSE。
  *
  * 輸出為單包 slim 格式，面板只留密碼欄與「更新表格並開啟網頁」：
- * 整包 TSV 寫入試算表「資料」分頁（先清空舊內容），成功後開啟
+ * 整包 TSV 送中繼解析後對列寫回試算表原本分頁，成功後開啟
  * CHUNITHM 進度總覽。段落依序為 [基本資料] / [BEST 30] /
  * [NEW 20] / [全曲成績] / [LinkedGate] / [稱號]。分類/版本/
  * 等級/定數等靜態或可推導欄位不輸出，由網站目錄補齊。
@@ -32,7 +32,7 @@
   'use strict';
   // 版本號：與 build.mjs VERSION 一致（build 會檢查），面板標題顯示；
   // 熱更新版載入的即此檔，看到的版本就是實際跑的版本。
-  const GSB_VERSION = 'v2026.12.28-2p';
+  const GSB_VERSION = 'v2026.12.28-3p';
 
   const BASE = 'https://chunithm-net-eng.com';
   const CHUNITHM_HOME_URL = BASE + '/mobile/';
@@ -60,7 +60,7 @@
 
   // 單包 slim 格式（2026-12-27 定案）：段落順序與各段表頭。
   // 每段輸出為 [段落名] 標記列（A 欄）→ 表頭列 → 資料列，段間空一列，
-  // 整包貼到試算表「資料」分頁 A1。內部 parseGenre / parseWorldsEnd
+  // 單包送中繼解析寫回原本分頁。內部 parseGenre / parseWorldsEnd
   // 仍回傳含分類/版本/等級/定數/評級/星數的寬列，buildPackRows 只
   // 取 slim 欄位輸出，寬欄位不進資料包。
   const PACK_SECTIONS = ['基本資料', 'BEST 30', 'NEW 20', '全曲成績', 'LinkedGate', '稱號'];
@@ -72,8 +72,8 @@
     LinkedGate: ['GATE', '解禁狀態'],
     '稱號': ['稱號', '稀有度'],
   };
-  const PACK_HINT = '輸入密碼後按「更新表格並開啟網頁」，會清空試算表「資料」分頁舊內容後整包寫入，成功後開啟 CHUNITHM 進度總覽。'
-    + '[全曲成績] 只含有成績的譜面，未打的由網站目錄補齊；LinkedGate 解禁狀態會覆蓋人工維護的狀態。';
+  const PACK_HINT = '輸入密碼後按「更新表格並開啟網頁」，會把成績對列寫回試算表原本分頁（基本資料／各難度／LinkedGate／稱號），找不到的列跳過並回報，成功後開啟 CHUNITHM 進度總覽。'
+    + 'LinkedGate「待確認」不會覆蓋人工維護的狀態。';
 
   // Linked GATE 外部定義（同 Python 版 LINKED_GATES；已知狀態皆待確認，
   // 解禁狀態以 NET Linked VERSE 圖示判讀為準，判讀不到維持待確認、不猜）。
@@ -736,7 +736,7 @@
 
 
   // 個人版更新表格：同一支 Apps Script、同一組密碼，action
-  // 'chunithmData' 分流寫各自試算表「資料」分頁。Web App URL 已
+  // 'chunithmData' 分流解析單包寫回各自試算表原本分頁。Web App URL 已
   // 內建（使用者要求；倉庫公開、URL 可見，仍需密碼才能寫入），
   // 密碼由面板表單輸入，不保存。
   var SHEET_RELAY_ACTION = 'chunithmData';
@@ -759,7 +759,7 @@
     if (body === 'bad password') return { ok: false, error: '密碼不對（與妮姬陣容回寫同一組密碼）' };
     try {
       var data = JSON.parse(body);
-      if (data && data.ok) return { ok: true, rows: data.rows || 0, game: data.game || 'chunithm' };
+      if (data && data.ok) return { ok: true, rows: data.rows || 0, updated: data.updated || 0, skipped: data.skipped || 0, skippedNames: data.skippedNames || [], added: data.added || 0, game: data.game || 'chunithm' };
       return { ok: false, error: (data && (data.error || data.message)) || 'Apps Script 回報失敗' };
     } catch (e) {
       return { ok: false, error: 'Apps Script 回應無法解析' +
@@ -783,7 +783,7 @@
       .then(parseSheetRelayResponse)
       .catch(function () {
         return { ok: false, unknown: true,
-          error: '送出後讀不到回應，資料可能已寫入。請開試算表「資料」分頁確認，不要急著重送；若沒寫入，檢查網路與部署權限後再試。' };
+          error: '送出後讀不到回應，資料可能已寫入。請開試算表原本分頁確認，不要急著重送；若沒寫入，檢查網路與部署權限後再試。' };
       });
   }
 
@@ -875,7 +875,11 @@
       updateSheetAndOpenOverview(tsv, pw.value).then((result) => {
         submitBtn.disabled = false;
         if (result.ok) {
-          updateStatus.textContent = '已更新表格 ✓ 「資料」分頁寫入 ' + result.rows + ' 列。'
+          updateStatus.textContent = '已更新表格 ✓ 寫回原本分頁，更新 ' + (result.updated || 0) + ' 筆'
+            + (result.added ? '、新增稱號 ' + result.added + ' 筆' : '')
+            + (result.skipped ? '、跳過 ' + result.skipped + ' 筆（' +
+                (result.skippedNames || []).slice(0, 5).join('、') +
+                (result.skipped > 5 ? '…' : '') + '）' : '') + '。'
             + (result.opened ? '已開啟 CHUNITHM 進度總覽。' : '新分頁被擋下了，請點下方連結開啟總覽。');
           if (!result.opened) overviewLink.style.display = 'inline-block';
         } else {

@@ -4,7 +4,7 @@
  *
  * 使用方式：在已登入的 blablalink.com Shifty Pad 妮姬清單頁執行本程式，
  * 面板會抓取資料，只留密碼欄與「更新表格並開啟網頁」：單包 TSV
- * 寫入試算表「資料」分頁（含 1 列表頭，資料第 2 列起），成功後
+ * 送中繼解析後對列寫回試算表「已取得／詞條」分頁，成功後
  * 開啟妮姬進度總覽。
  *   - 單包瘦身格式（2026-12-27 定案）：A:X 共 24 欄，一名角色一列；
  *     前 12 欄為角色／戰力／突破／收藏品／四部位裝備／三技能／造型編號，
@@ -52,7 +52,7 @@
   'use strict';
   // 版本號：與 build.mjs VERSION 一致（build 會檢查），面板標題顯示；
   // 熱更新版載入的即此檔，看到的版本就是實際跑的版本。
-  const GSB_VERSION = 'v2026.12.28-2p';
+  const GSB_VERSION = 'v2026.12.28-3p';
 
   const API_BASE = 'https://api.blablalink.com';
   const CHARACTERS_URL = API_BASE + '/api/game/proxy/Game/GetUserCharacters';
@@ -80,7 +80,7 @@
     StatDef: '防禦',
   };
 
-  // 單包表頭（24 欄，寫入「資料」分頁）。詞條欄依部位
+  // 單包表頭（24 欄，中繼解析後寫回已取得／詞條）。詞條欄依部位
   // （頭盔／胸甲／護臂／鞋子）× option1–3 原始槽位順序排列。
   const PACK_HEADERS = [
     '角色', '戰力', '突破', '收藏品',
@@ -812,7 +812,7 @@
 
 
   // 個人版更新表格：共用妮姬陣容回寫同一支 Apps Script 與同一組
-  // 密碼，action:'nikkeData' 分支寫「資料」分頁，陣容回寫不動。
+  // 密碼，action:'nikkeData' 分支寫回已取得／詞條，陣容回寫不動。
   // Web App URL 已內建（使用者要求；倉庫公開、URL 可見，仍需密碼
   // 才能寫入），密碼每次由面板表單輸入，不保存。
   const SHEET_RELAY_ACTION = 'nikkeData';
@@ -838,7 +838,7 @@
     try {
       const data = JSON.parse(body);
       if (data && data.ok) {
-        return { ok: true, rows: data.rows || 0, characters: data.characters || 0 };
+        return { ok: true, rows: data.rows || 0, updated: data.updated || 0, skipped: data.skipped || 0, skippedNames: data.skippedNames || [], added: data.added || 0 };
       }
       return { ok: false, error: (data && (data.error || data.message)) || 'Apps Script 回報失敗' };
     } catch (e) {
@@ -870,7 +870,7 @@
       .then(parseSheetRelayResponse)
       .catch(function () {
         return { ok: false, unknown: true,
-          error: '送出後讀不到回應，資料可能已寫入。請開試算表「資料」分頁確認，不要急著重送；若沒寫入，檢查網路與部署權限後再試。' };
+          error: '送出後讀不到回應，資料可能已寫入。請開試算表「已取得」分頁確認，不要急著重送；若沒寫入，檢查網路與部署權限後再試。' };
       });
   }
 
@@ -1029,7 +1029,7 @@
     '<a id="gsb-overview-link" href="' + OVERVIEW_URL + '" target="_blank" rel="noopener" ' +
     'style="display:none;margin-top:8px;color:#8ec5ff;font-weight:700">開啟妮姬進度總覽 →</a>' +
     '<div style="margin-top:6px;color:#c6cdd9;font-size:13px">' +
-    '會清空「資料」分頁舊內容後整包寫入，「陣容」分頁不動，成功後開啟妮姬進度總覽。' +
+    '會把練度對列寫回「已取得／詞條」分頁，找不到的角色跳過並回報，「陣容」分頁不動，成功後開啟妮姬進度總覽。' +
     '密碼不保存（可讓 Chrome 記住）。本程式只讀取資料，不會更改任何設定。</div></form></div>' +
     '<div id="gsb-warnings" style="margin-top:10px;color:#ffd479;' +
     'font-size:13px;white-space:pre-wrap"></div>' +
@@ -1068,8 +1068,11 @@
       { fetch: nativeFetch }).then((result) => {
       submitBtn.disabled = false;
       if (result.ok) {
-        updateStatusEl.textContent = '已更新表格 ✓ 「資料」分頁寫入 ' + result.rows +
-          ' 列（含表頭，角色 ' + result.characters + ' 名），「陣容」分頁未動。'
+        updateStatusEl.textContent = '已更新表格 ✓ 寫回「已取得／詞條」分頁，更新 ' + (result.updated || 0) + ' 名'
+          + (result.skipped ? '、跳過 ' + result.skipped + ' 名（' +
+              (result.skippedNames || []).slice(0, 5).join('、') +
+              (result.skipped > 5 ? '…' : '') + '）' : '')
+          + '，「陣容」分頁未動。'
           + (result.opened ? '已開啟妮姬進度總覽。' : '新分頁被擋下了，請點下方連結開啟總覽。');
         if (!result.opened) overviewLinkEl.style.display = 'inline-block';
       } else {

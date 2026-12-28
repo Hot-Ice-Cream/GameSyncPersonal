@@ -1,11 +1,27 @@
 # GameSync 個人版
 
 三遊戲（maimai / CHUNITHM / 妮姬）個人書籤，只留「更新表格並開啟網頁」：
-抓完打密碼，單包 TSV 寫入自己試算表「資料」分頁（整頁覆蓋），
-成功後開啟對應個人進度總覽。公開版 GameSyncBookmarklet 不含此功能、
-維持原樣；個人版另外開在這裡。
+抓完打密碼，單包 TSV 送 Apps Script 中繼解析後對列寫回自己試算表
+原本分頁（不再寫「資料」分頁），成功後開啟對應個人進度總覽。
+公開版 GameSyncBookmarklet 不含此功能、維持原樣；個人版另外開在這裡。
 
-網站：https://hot-ice-cream.github.io/GameSyncPersonal/ （v2026.12.28-2p）
+網站：https://hot-ice-cream.github.io/GameSyncPersonal/ （v2026.12.28-3p）
+
+## 寫回規則
+
+- 只更新動態欄位、對列更新；公式欄與靜態欄（分類／版本／定數／
+  珍藏品名稱／評價等）不碰，妮姬「陣容」不碰。
+- 找不到對應列的（新歌、妮姬 SR/R 本體等）跳過，面板回報
+  updated / skipped 與跳過名稱（前幾個）；不自動新增列，
+  等目錄補齊後下次更新就對得到。
+- 例外：新稱號 append 進稱號分頁（maimai「已取得稱號」、
+  CHUNITHM「稱號」），不 append 永遠進不來，計入 added。
+- 防呆：資料列太少（maimai 成績 <100、CHUNITHM 成績 <50、
+  妮姬角色 <50）整包拒寫，避免截斷資料覆蓋正式表。
+- maimai 基本資料譜面總數不覆蓋（單包總數 ≠ 目錄總數），
+  各難度保留分母只換分子；CHUNITHM LinkedGate「待確認」
+  不覆蓋人工維護狀態，單曲 Rating 分數 <925000 時不寫
+  （bonus 分段無正式表資料可驗，寧可不寫也不要寫錯）。
 
 ## 檔案
 
@@ -16,8 +32,7 @@
   已內建，倉庫公開所以 URL 可見，仍需密碼才能寫入；密碼不內建、不保存）
 - `apps-script/sheet-relay.gs`：同一支 Apps Script、同一組密碼，
   妮姬陣容回寫保留，另加 maimaiData / chunithmData / nikkeData
-  分流寫各自試算表「資料」分頁（整頁覆蓋，其他分頁不動）。
-  此檔不推 GitHub。
+  分流解析單包寫回各自試算表原本分頁。此檔不推 GitHub。
 - `build.mjs`：重建入口與遊戲頁；
   `PERSONAL_BASE=https://hot-ice-cream.github.io/GameSyncPersonal/ node build.mjs`
 - `test/`：個人版測試（`node --test test/*.test.mjs`）
@@ -29,15 +44,15 @@
 2. 登入遊戲頁按書籤，等抓完。
 3. 輸入密碼（與妮姬陣容回寫同一組，可讓 Chrome 記住），
    按「更新表格並開啟網頁」。
-4. 成功後自動開啟對應進度總覽（maimai / CHUNITHM / 妮姬）；
-   新分頁被擋時面板會顯示總覽連結。失敗（密碼錯、舊版
-   Apps Script、讀不到回應）不開總覽，面板顯示原因；
-   讀不到回應時先開試算表確認，不要急著重送。
+4. 成功後自動開啟對應進度總覽（maimai / CHUNITHM / 妮姬），
+   面板顯示更新／跳過筆數；新分頁被擋時面板會顯示總覽連結。
+   失敗（密碼錯、舊版 Apps Script、讀不到回應）不開總覽，
+   面板顯示原因；讀不到回應時先開試算表確認，不要急著重送。
 
 ## Apps Script 部署（改版時）
 
 開「冰淇淋妮姬列表」→ 擴充功能 → Apps Script，把
 `apps-script/sheet-relay.gs` 全文貼上取代舊碼；`PASSWORD`
-保持原本那組密碼，`SPREADSHEET_IDS` 已填三張表 ID。
-部署 → 管理部署作業 → 編輯 → 版本選「新版本」→ 部署，
-部署 ID 與 Web App URL 不變，陣容回寫照常。
+保持原本那組密碼（只換 PASSWORD 那行），`SPREADSHEET_IDS`
+已填三張表 ID。部署 → 管理部署作業 → 編輯 → 版本選
+「新版本」→ 部署，部署 ID 與 Web App URL 不變，陣容回寫照常。
