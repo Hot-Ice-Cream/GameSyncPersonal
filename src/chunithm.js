@@ -32,7 +32,7 @@
   'use strict';
   // 版本號：與 build.mjs VERSION 一致（build 會檢查），面板標題顯示；
   // 熱更新版載入的即此檔，看到的版本就是實際跑的版本。
-  const GSB_VERSION = 'v2026.12.28-4p';
+  const GSB_VERSION = 'v2026.12.28-5p';
 
   const BASE = 'https://chunithm-net-eng.com';
   const CHUNITHM_HOME_URL = BASE + '/mobile/';
@@ -759,7 +759,7 @@
     if (body === 'bad password') return { ok: false, error: '密碼不對（與妮姬陣容回寫同一組密碼）' };
     try {
       var data = JSON.parse(body);
-      if (data && data.ok) return { ok: true, rows: data.rows || 0, updated: data.updated || 0, skipped: data.skipped || 0, skippedNames: data.skippedNames || [], added: data.added || 0, game: data.game || 'chunithm' };
+      if (data && data.ok) return { ok: true, rows: data.rows || 0, updated: data.updated || 0, skipped: data.skipped || 0, skippedNames: data.skippedNames || [], added: data.added || 0, logError: data.logError || '', game: data.game || 'chunithm' };
       return { ok: false, error: (data && (data.error || data.message)) || 'Apps Script 回報失敗' };
     } catch (e) {
       return { ok: false, error: 'Apps Script 回應無法解析' +
@@ -778,7 +778,7 @@
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ action: SHEET_RELAY_ACTION, password: password,
-        tsv: tsv, sentAt: new Date().toISOString() }),
+        tsv: tsv, version: GSB_VERSION, sentAt: new Date().toISOString() }),
     }).then(function (res) { return res.text(); })
       .then(parseSheetRelayResponse)
       .catch(function () {
@@ -880,6 +880,7 @@
             + (result.skipped ? '、跳過 ' + result.skipped + ' 筆（' +
                 (result.skippedNames || []).slice(0, 5).join('、') +
                 (result.skipped > 5 ? '…' : '') + '）' : '') + '。'
+            + (result.logError ? '（' + result.logError + '，資料已寫入）' : '')
             + (result.opened ? '已開啟 CHUNITHM 進度總覽。' : '新分頁被擋下了，請點下方連結開啟總覽。');
           if (!result.opened) overviewLink.style.display = 'inline-block';
         } else {

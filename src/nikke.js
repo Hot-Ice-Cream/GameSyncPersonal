@@ -54,7 +54,7 @@
   'use strict';
   // 版本號：與 build.mjs VERSION 一致（build 會檢查），面板標題顯示；
   // 熱更新版載入的即此檔，看到的版本就是實際跑的版本。
-  const GSB_VERSION = 'v2026.12.28-4p';
+  const GSB_VERSION = 'v2026.12.28-5p';
 
   const API_BASE = 'https://api.blablalink.com';
   const CHARACTERS_URL = API_BASE + '/api/game/proxy/Game/GetUserCharacters';
@@ -898,7 +898,7 @@
     try {
       const data = JSON.parse(body);
       if (data && data.ok) {
-        return { ok: true, rows: data.rows || 0, updated: data.updated || 0, skipped: data.skipped || 0, skippedNames: data.skippedNames || [], added: data.added || 0 };
+        return { ok: true, rows: data.rows || 0, updated: data.updated || 0, skipped: data.skipped || 0, skippedNames: data.skippedNames || [], added: data.added || 0, logError: data.logError || '' };
       }
       return { ok: false, error: (data && (data.error || data.message)) || 'Apps Script 回報失敗' };
     } catch (e) {
@@ -924,7 +924,7 @@
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({
         password: password, action: SHEET_RELAY_ACTION, tsv: tsv,
-        sentAt: new Date().toISOString(),
+        version: GSB_VERSION, sentAt: new Date().toISOString(),
       }),
     }).then(function (res) { return res.text(); })
       .then(parseSheetRelayResponse)
@@ -1136,6 +1136,7 @@
               (result.skippedNames || []).slice(0, 5).join('、') +
               (result.skipped > 5 ? '…' : '') + '）' : '')
           + '，「陣容」分頁未動。'
+          + (result.logError ? '（' + result.logError + '，資料已寫入）' : '')
           + (result.opened ? '已開啟妮姬進度總覽。' : '新分頁被擋下了，請點下方連結開啟總覽。');
         if (!result.opened) overviewLinkEl.style.display = 'inline-block';
       } else {
