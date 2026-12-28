@@ -45,14 +45,16 @@
  *      （自動開不在使用者手勢內會被擋，15:39 實測 popup=blocked），
  *      再輪詢在 popup 文件上掛 hook 攔它載入時的 exact 身份；
  *      擷取到就關 popup 繼續，逾時約 15 秒可再按一次。手動操作
- *      指示保留為備案。身份只留記憶體，不顯示、不儲存、不外傳。
+ *      指示保留為備案。身份不顯示、不外傳；個人版成功驗證後把
+ *      {intl_open_id, nikke_area_id} 存本機 localStorage，下次優先
+ *      使用，身份失效才清掉重擷取（公開版不存）。
  *      注意：重新整理頁面會清掉書籤程式與 hook，請用站內切換頁面觸發。
  */
 (() => {
   'use strict';
   // 版本號：與 build.mjs VERSION 一致（build 會檢查），面板標題顯示；
   // 熱更新版載入的即此檔，看到的版本就是實際跑的版本。
-  const GSB_VERSION = 'v2026.12.28-3p';
+  const GSB_VERSION = 'v2026.12.28-4p';
 
   const API_BASE = 'https://api.blablalink.com';
   const CHARACTERS_URL = API_BASE + '/api/game/proxy/Game/GetUserCharacters';
@@ -365,6 +367,64 @@
   function isCompleteIdentity(identity) {
     return !!(identity && normalizeIdentityValue(identity.intl_open_id) != null &&
       normalizeIdentityValue(identity.nikke_area_id) != null);
+  }
+
+  // 個人版身份快取：成功驗證後只存兩欄到本機 localStorage，下次
+  // 優先試；不顯示值、不上傳。讀寫全包 try/catch，隱私模式或被擋
+  // 時回 null/false，退回原本擷取流程。
+  const IDENTITY_CACHE_KEY = 'gsb-personal-nikke-identity-v1';
+  function readIdentityCache(storage) {
+    try {
+      const raw = storage && storage.getItem(IDENTITY_CACHE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!isCompleteIdentity(parsed)) return null;
+      return {
+        intl_open_id: normalizeIdentityValue(parsed.intl_open_id),
+        nikke_area_id: normalizeIdentityValue(parsed.nikke_area_id),
+      };
+    } catch (e) { return null; }
+  }
+  function writeIdentityCache(storage, identity) {
+    if (!isCompleteIdentity(identity)) return false;
+    try {
+      storage.setItem(IDENTITY_CACHE_KEY, JSON.stringify({
+        intl_open_id: identity.intl_open_id,
+        nikke_area_id: identity.nikke_area_id,
+      }));
+      return true;
+    } catch (e) { return false; }
+  }
+  function clearIdentityCache(storage) {
+    try { storage.removeItem(IDENTITY_CACHE_KEY); return true; }
+    catch (e) { return false; }
+  }
+  // 身份類錯誤（參數不對/失效）才清快取；網路、非 JSON、HTTP 異常、
+  // authError（登入 session）都不清，保守保留。
+  function isIdentityError(err) {
+    if (!err || err.authError) return false;
+    const msg = String(err.message || err);
+    return /InvalidUid|param invalid|1301000|1303001/i.test(msg);
+  }
+  // 快取優先嘗試（供測試注入 storage/apiPost）：成功回 hit 並覆寫
+  // 快取；身份錯誤清快取回 null；其他錯誤保留快取回 null 並把錯誤
+  // 放在 result.error 供呼叫端判斷（authError 照樣往外丟）。
+  async function tryCachedIdentity(storage, apiPostFn, url) {
+    const cached = readIdentityCache(storage);
+    if (!cached) return { hit: null, cached: null, cleared: false };
+    try {
+      const data = await apiPostFn(url, cached, 'GetUserCharacters');
+      writeIdentityCache(storage, cached);
+      return { hit: { data, identity: cached, fromCache: true },
+        cached, cleared: false };
+    } catch (err) {
+      if (err && err.authError) throw err;
+      if (isIdentityError(err)) {
+        clearIdentityCache(storage);
+        return { hit: null, cached, cleared: true, error: err };
+      }
+      return { hit: null, cached, cleared: false, error: err };
+    }
   }
 
   // 從原始文字（storage 值、cookie、內嵌 JSON、請求 body）以 regex 找身份參數。
@@ -918,6 +978,8 @@
     findIdentityInValue,
     extractIdentityFromText,
     isCompleteIdentity,
+    IDENTITY_CACHE_KEY, readIdentityCache, writeIdentityCache,
+    clearIdentityCache, isIdentityError, tryCachedIdentity,
     pickIdentity,
     parseRequestBody,
     parseRequestBodyAsync,
@@ -968,6 +1030,7 @@
     lastError: null,
     priorityPayloads: [], // exact / 掃描到的完整身份，優先試
     identitySuccess: null, // {data, identity}
+    identityNote: '', // 快取狀態短句（不含參數值），完成訊息顯示
     identityFatalError: null, // authError 等不可繼續的錯誤
     successWaiters: [],
     waitingForUser: false, // popup 按鈕＋手動指示階段
@@ -1327,6 +1390,12 @@
   function notifyIdentitySuccess(hit) {
     if (!hit || state.identitySuccess) return;
     state.identitySuccess = hit;
+    // 成功驗證就存快取（快取命中也覆寫同一份）；存不進去不影響流程
+    const saved = writeIdentityCache(localStorage, hit.identity);
+    state.identityNote = hit.fromCache
+      ? '使用已存身份。'
+      : (saved ? '身份已存，下次直接用。' : '');
+    if (state.identityNote) setStatus(state.identityNote + '抓取中…');
     hidePopupButton();
     const waiters = state.successWaiters.splice(0);
     for (const resolve of waiters) resolve(hit);
@@ -1775,6 +1844,23 @@
 
   async function fetchCharacters() {
     installIdentityHook();
+    // 先試已存身份：成功直接抓，不走掃描/候選/popup；身份失效
+    // 清快取退回完整擷取，新成功後由 notifyIdentitySuccess 覆寫。
+    const cachedTry = await tryCachedIdentity(
+      localStorage, apiPost, CHARACTERS_URL);
+    if (cachedTry.hit) {
+      state.triedPayloadKeys.add(
+        identityPayloadKey(cachedTry.hit.identity));
+      notifyIdentitySuccess(cachedTry.hit);
+      return state.identitySuccess;
+    }
+    if (cachedTry.cached) {
+      state.triedPayloadKeys.add(identityPayloadKey(cachedTry.cached));
+      if (cachedTry.error) state.lastError = cachedTry.error;
+      setStatus(cachedTry.cleared
+        ? '已存身份失效，重新擷取身份中…'
+        : '已存身份這次沒通，改走擷取流程…');
+    }
     const scanned = await scanPageForIdentity();
     renderDiag();
 
@@ -1877,7 +1963,8 @@
     state.packTSV = toTSV([PACK_HEADERS, ...result.rows]);
     showUpdateArea();
     setStatus('完成：API 角色 ' + nameCodes.length + ' 名，已產生 ' +
-      result.rows.length + ' 列。\n' +
+      result.rows.length + ' 列。' +
+      (state.identityNote ? state.identityNote : '') + '\n' +
       '輸入密碼後按「更新表格並開啟網頁」。');
     setWarnings(result.warnings);
     if (state.restoreHooks) state.restoreHooks();

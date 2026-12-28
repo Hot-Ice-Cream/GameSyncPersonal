@@ -5,7 +5,7 @@
 原本分頁（不再寫「資料」分頁），成功後開啟對應個人進度總覽。
 公開版 GameSyncBookmarklet 不含此功能、維持原樣；個人版另外開在這裡。
 
-網站：https://hot-ice-cream.github.io/GameSyncPersonal/ （v2026.12.28-3p）
+網站：https://hot-ice-cream.github.io/GameSyncPersonal/ （v2026.12.28-4p）
 
 ## 寫回規則
 
@@ -16,6 +16,9 @@
   等目錄補齊後下次更新就對得到。
 - 例外：新稱號 append 進稱號分頁（maimai「已取得稱號」、
   CHUNITHM「稱號」），不 append 永遠進不來，計入 added。
+- 妮姬身份（intl_open_id / nikke_area_id）成功驗證後存本機
+  localStorage，下次優先使用；身份失效清掉重擷取，網路錯誤不清。
+  只存這兩欄、不上傳；清瀏覽器資料或換帳號會重新擷取。
 - 防呆：資料列太少（maimai 成績 <100、CHUNITHM 成績 <50、
   妮姬角色 <50）整包拒寫，避免截斷資料覆蓋正式表。
 - maimai 基本資料譜面總數不覆蓋（單包總數 ≠ 目錄總數），
