@@ -6,22 +6,11 @@
  * 玩家資料 / BEST 30 / NEW 20 / 五難度全曲 / WORLD'S END / 稱號 /
  * Linked VERSE。
  *
- * 輸出為 2026-12-27 定案的單包 slim 格式：面板主按鈕「複製全部」，
- * 整包 TSV 貼到 Google 試算表單一「資料」分頁 A1（貼上前先
- * 清空該分頁舊內容，避免新包較短時殘留舊列）。段落依序為
- * [基本資料] / [BEST 30] / [NEW 20] / [全曲成績] / [LinkedGate] /
- * [稱號]，每段第一列是 A 欄段落標記、第二列是表頭、之後是資料列，
- * 段與段之間空一列。分類/版本/等級/定數/評級/單曲Rating/星數等
- * 靜態或可推導欄位不輸出，由網站目錄補齊；[全曲成績] 合併五難度
- * 與 WORLD'S END，且只含有成績的譜面（未打的由網站目錄補齊），
- * 所以整包比舊九分頁小很多。LinkedGate 只輸出 GATE 與解禁狀態，
- * 貼上會覆蓋人工維護的解禁狀態，判讀不到的一律待確認。
- * 某個難度抓取失敗時仍產出資料包並在面板警告，不整包放棄；
- * 只要抓到任何資料就顯示「複製全部」按鈕。下方另有「分開複製
- * （詳細版）」逐頁按鈕（基本資料含 BEST 30/NEW 20、五難度、
- * WORLD'S END、LinkedGate、稱號），欄位照正式表分頁、含分類/
- * 版本/等級/定數/評級/單曲Rating，方便玩家直接讀表，逐頁貼到
- * 同名分頁 A1；單包精簡格式不變。
+ * 輸出為單包 slim 格式，面板只留密碼欄與「更新表格並開啟網頁」：
+ * 整包 TSV 寫入試算表「資料」分頁（先清空舊內容），成功後開啟
+ * CHUNITHM 進度總覽。段落依序為 [基本資料] / [BEST 30] /
+ * [NEW 20] / [全曲成績] / [LinkedGate] / [稱號]。分類/版本/
+ * 等級/定數等靜態或可推導欄位不輸出，由網站目錄補齊。
  *
  * 唯讀原則：只 GET 頁面與 POST genre=99 切分類（同 Python 版）；
  * 稱號頁 setMain 只讀列表，絕不送出設定表單（不 POST idx/token）。
@@ -43,7 +32,7 @@
   'use strict';
   // 版本號：與 build.mjs VERSION 一致（build 會檢查），面板標題顯示；
   // 熱更新版載入的即此檔，看到的版本就是實際跑的版本。
-  const GSB_VERSION = 'v2026.12.28-1p';
+  const GSB_VERSION = 'v2026.12.28-2p';
 
   const BASE = 'https://chunithm-net-eng.com';
   const CHUNITHM_HOME_URL = BASE + '/mobile/';
@@ -83,17 +72,8 @@
     LinkedGate: ['GATE', '解禁狀態'],
     '稱號': ['稱號', '稀有度'],
   };
-  const PACK_HINT = '貼上方式：先清空試算表「資料」分頁的舊內容，再點 A1 貼上（一包全部）。'
-    + '[全曲成績] 只含有成績的譜面，未打的由網站目錄補齊；單包不輸出分類/版本/等級/定數等靜態欄位。'
-    + '想直接看試算表可用下方「分開複製（詳細版）」逐頁貼到同名分頁（含詳細欄位）。'
-    + 'LinkedGate 解禁狀態會覆蓋人工維護的狀態，貼上前請留意。';
-  // 分開複製（詳細版）欄位，照正式表分頁；內部寬列本來就有這些欄，
-  // 單包 slim 不輸出、詳細版才輸出。各難度只含有成績譜面。
-  const DETAIL_HEADERS = {
-    diff: ['曲名', '分類', '版本', '等級', '定數', '分數', '評級', 'FC', 'AJ', '單曲Rating'],
-    worldsEnd: ['曲名', '分類', '版本', '星數', '分數', '評級', 'FC', 'AJ'],
-    trophy: ['稱號', '稀有度', '取得狀態'],
-  };
+  const PACK_HINT = '輸入密碼後按「更新表格並開啟網頁」，會清空試算表「資料」分頁舊內容後整包寫入，成功後開啟 CHUNITHM 進度總覽。'
+    + '[全曲成績] 只含有成績的譜面，未打的由網站目錄補齊；LinkedGate 解禁狀態會覆蓋人工維護的狀態。';
 
   // Linked GATE 外部定義（同 Python 版 LINKED_GATES；已知狀態皆待確認，
   // 解禁狀態以 NET Linked VERSE 圖示判讀為準，判讀不到維持待確認、不猜）。
@@ -539,7 +519,7 @@
     // slim：只輸出 GATE 與解禁狀態（13 列固定順序）；解禁曲/曲師/
     // 對應版本是網站靜態資料、MASTER 分數/評級可由全曲成績推導，
     // 都不輸出。NET 圖示判讀不到的維持待確認，不猜。
-    // 注意貼上會覆蓋人工維護的解禁狀態（面板提示有寫）。
+    // 注意更新會覆蓋人工維護的解禁狀態（面板提示有寫）。
     return LINKED_GATES.map(([gate]) => [gate, (netStatus || {})[gate] || '待確認']);
   }
 
@@ -600,55 +580,9 @@
     return toTSV(buildPackRows(data));
   }
 
-  // ---------------------------------------------------------- 分開複製（詳細版）
-  // 逐頁 TSV 貼到同名分頁 A1，方便玩家直接讀表；欄位照正式表。
-  // 基本資料照正式表版面：玩家欄位列（無表頭）+ 空列 + BEST 30 段
-  // + 空列 + NEW 20 段。各難度/WORLD'S END 只含有成績（寬列原樣輸出，
-  // 分類/版本/等級/定數/評級/單曲Rating/星數都在寬列裡）。
-  // LinkedGate 只給 GATE+解禁狀態（解禁曲等正式表欄位書籤沒有，不捏造）。
-  // 稱號取得狀態恆為已取得（parseTrophy 只列已取得稱號，同正式表）。
-  function buildDetailPages(data) {
-    const d = data || {};
-    const playerRows = d.player
-      ? Object.entries(d.player).filter(([k]) => !k.startsWith('_'))
-      : [];
-    const basicRows = [
-      ...playerRows, [],
-      ['BEST 30'], PACK_HEADERS['BEST 30'].slice(), ...(d.best || []), [],
-      ['NEW 20'], PACK_HEADERS['NEW 20'].slice(), ...(d.recent || []),
-    ];
-    const gateRows = d.gateRows
-      ? d.gateRows.map((r) => [r[0], (r.length > 2 ? r[4] : r[1]) || '待確認'])
-      : buildLinkedGateRows(d.gateStatus);
-    const pages = [{ name: '基本資料', rows: basicRows }];
-    for (const diff of DIFFICULTIES) {
-      const list = (d.diffRows && (d.diffRows[diff] || d.diffRows[DIFF_SHEET[diff]])) || [];
-      pages.push({
-        name: DIFF_SHEET[diff],
-        rows: [DETAIL_HEADERS.diff.slice(),
-          ...list.filter((r) => hasScore(r[5])).map((r) => r.slice())],
-      });
-    }
-    pages.push({
-      name: "WORLD'S END",
-      rows: [DETAIL_HEADERS.worldsEnd.slice(),
-        ...(d.worldsEndRows || []).filter((r) => hasScore(r[4])).map((r) => r.slice())],
-    });
-    pages.push({
-      name: 'LinkedGate',
-      rows: [PACK_HEADERS.LinkedGate.slice(), ...gateRows],
-    });
-    pages.push({
-      name: '稱號',
-      rows: [DETAIL_HEADERS.trophy.slice(),
-        ...(d.trophyRows || []).map((r) => [r[0], r[1] || '', '已取得'])],
-    });
-    return pages;
-  }
-
   function hasPackData(data) {
-    // 只要抓到任何實際資料就顯示「複製全部」；LinkedGate 的 13 列
-    // 待確認是靜態預設，不算資料，避免只貼一包待確認蓋掉人工狀態。
+    // 只要抓到任何實際資料就可更新表格；LinkedGate 的 13 列
+    // 待確認是靜態預設，不算資料，避免只寫一包待確認蓋掉人工狀態。
     const d = data || {};
     if (d.player && Object.entries(d.player).some(([k, v]) => !k.startsWith('_') && v)) return true;
     if ((d.best || []).length || (d.recent || []).length) return true;
@@ -801,247 +735,15 @@
   }
 
 
-  // 一鍵傳到網站（postMessage，v-22 MMBL 式真連結）：面板連結
-  // 使用者點開小工具，等網站回 gsb-ready 後送單包 TSV（與複製
-  // 全部逐字相同），等 gsb-ack 確認。只接受該 origin、game 相符
-  // 的訊息並鎖定第一個 ready 來源；數據只在兩視窗之間傳，不上傳
-  // 伺服器。逾時退回備援傳輸（網址/複製）或複製貼表。
-  const TRANSFER_GAME = 'chunithm';
-  const TRANSFER_ORIGIN = 'https://hot-ice-cream.github.io';
-  const TRANSFER_URL = 'https://hot-ice-cream.github.io/ChunithmListPublic/#gsb-transfer';
-  const TRANSFER_TIMEOUT_MS = 60000;
-  // 唯一具名分頁：_blank 在現代 Chrome 隱含 noopener（opener=null、
-  // 網站 ready 送不回）；固定具名 target 又會重用舊分頁。每次點擊
-  // 用 gsb<game><timestamp> 全新名字：不重用、opener 保留。
-  function uniqueTransferTarget() { return 'gsb' + TRANSFER_GAME + Date.now(); }
-
-  // 備援傳輸：網址帶壓縮資料同分頁跳轉（見下），不支援/太長
-  // 退回複製貼上。v-22 起主流程改真連結 postMessage（手機桌面
-  // 統一），此路徑只作面板次要備援。
-  const MOBILE_TRANSFER_URL = TRANSFER_URL.replace('#gsb-transfer', '#gsb-paste');
-  function isMobileDevice(info) {
-    const d = info || {
-      userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
-      maxTouchPoints: typeof navigator !== 'undefined' ? navigator.maxTouchPoints : 0,
-      innerWidth: typeof window !== 'undefined' ? window.innerWidth : 0,
-      coarsePointer: typeof window !== 'undefined' && window.matchMedia
-        ? window.matchMedia('(pointer: coarse)').matches : false,
-    };
-    const ua = String(d.userAgent || '');
-    if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return true;
-    // iPad Safari 桌面模式 UA 像 Mac，靠觸控點分辨。
-    if (/Macintosh/i.test(ua) && (d.maxTouchPoints || 0) > 1) return true;
-    return (d.innerWidth || 0) > 0 && d.innerWidth <= 820
-      && ((d.maxTouchPoints || 0) > 0 || !!d.coarsePointer);
-  }
-    // 手機網址帶資料協定（v-20）：單包 TSV 以 deflate-raw 壓縮、
-  // base64url 編碼，同分頁跳轉小工具 '#gsb-data=v1.' + 編碼；
-  // 網站解壓解析快取後 history.replaceState 清回乾淨網址。
-  // 壓縮不支援或 URL 超過上限，退回複製後開啟 #gsb-paste。
-  var MOBILE_DATA_MAX_URL_LENGTH = 100000;
-  function gsbBytesToBase64Url(bytes) {
-    var binary = '';
-    for (var i = 0; i < bytes.length; i += 0x8000) {
-      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-    }
-    return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  }
-  function gsbBase64UrlToBytes(text) {
-    var b64 = String(text).replace(/-/g, '+').replace(/_/g, '/');
-    while (b64.length % 4) b64 += '=';
-    var binary = atob(b64);
-    var bytes = new Uint8Array(binary.length);
-    for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-    return bytes;
-  }
-  function gsbTransformBytes(bytes, StreamCtor) {
-    var stream = new StreamCtor('deflate-raw');
-    var writer = stream.writable.getWriter();
-    var reader = stream.readable.getReader();
-    var chunks = [];
-    var total = 0;
-    var writing = writer.write(bytes).then(function () { return writer.close(); });
-    function read() {
-      return reader.read().then(function (result) {
-        if (result.done) return null;
-        chunks.push(result.value);
-        total += result.value.length;
-        return read();
-      });
-    }
-    return Promise.all([writing, read()]).then(function () {
-      var out = new Uint8Array(total);
-      var offset = 0;
-      chunks.forEach(function (chunk) { out.set(chunk, offset); offset += chunk.length; });
-      return out;
-    });
-  }
-  function encodeGsbData(tsv, env) {
-    env = env || {};
-    var CS = 'CompressionStream' in env ? env.CompressionStream
-      : (typeof CompressionStream !== 'undefined' ? CompressionStream : null);
-    if (!CS || typeof TextEncoder === 'undefined' || typeof btoa === 'undefined') {
-      return Promise.reject(new Error('compression unsupported'));
-    }
-    return gsbTransformBytes(new TextEncoder().encode(String(tsv)), CS)
-      .then(gsbBytesToBase64Url);
-  }
-  function decodeGsbData(encoded, env) {
-    env = env || {};
-    var DS = 'DecompressionStream' in env ? env.DecompressionStream
-      : (typeof DecompressionStream !== 'undefined' ? DecompressionStream : null);
-    if (!DS || typeof TextDecoder === 'undefined' || typeof atob === 'undefined') {
-      return Promise.reject(new Error('decompression unsupported'));
-    }
-    var text = String(encoded).replace(/^v1\./, '');
-    return gsbTransformBytes(gsbBase64UrlToBytes(text), DS)
-      .then(function (bytes) { return new TextDecoder().decode(bytes); });
-  }
-  function buildMobileDataUrl(tsv, env) {
-    env = env || {};
-    var limit = env.maxUrlLength || MOBILE_DATA_MAX_URL_LENGTH;
-    return encodeGsbData(tsv, env).then(function (encoded) {
-      var url = TRANSFER_URL.replace('#gsb-transfer', '#gsb-data=v1.' + encoded);
-      return url.length > limit ? null : url;
-    }, function () { return null; });
-  }
-  function startMobileTransfer(tsv, onStatus, env) {
-    env = env || {};
-    var copy = env.copyText || function () { return Promise.resolve(false); };
-    var openWindow = env.openWindow || function (u) { return window.open(u, uniqueTransferTarget()); };
-    var navigate = env.navigate || function (u) { window.location.href = u; };
-    onStatus('準備傳到網站…');
-    return buildMobileDataUrl(tsv, env).then(function (url) {
-      if (url) {
-        onStatus('正在開啟小工具…');
-        navigate(url);
-        return { mode: 'url', url: url, copied: false, opened: true, popup: null };
-      }
-      onStatus('網址帶資料不支援或資料太長，改複製全部資料…');
-      return Promise.resolve().then(function () { return copy(tsv); })
-        .then(function (ok) { return !!ok; }, function () { return false; })
-        .then(function (copied) {
-          if (!copied) {
-            onStatus('複製失敗，未開啟小工具。請按「複製全部」手動複製，' +
-              '再開啟小工具按「貼上匯入」。');
-            return { mode: 'copy', copied: false, opened: false, popup: null };
-          }
-          var popup = openWindow(MOBILE_TRANSFER_URL);
-          if (!popup) {
-            onStatus('已複製全部資料 ✓ 新分頁被擋下了，請手動開啟小工具，' +
-              '再按「貼上匯入」長按貼上。');
-            return { mode: 'copy', copied: true, opened: false, popup: null };
-          }
-          onStatus('已複製全部資料 ✓ 已開啟小工具，請在網站按「貼上匯入」，再長按貼上。');
-          return { mode: 'copy', copied: true, opened: true, popup: popup };
-        });
-    });
-  }
-  // MMBL 式真連結傳輸（v-22）：面板「傳到網站看」是真實
-  // <a 唯一具名 target、無 rel>（無 noopener/noreferrer），
-  // 使用者點連結開小工具新分頁、opener 保留；點擊 handler 先
-  // 註冊 message 監聽（不 preventDefault），網站載入後以
-  // window.opener.postMessage 回 gsb-ready，書籤收到才把單包
-  // TSV 送給 event.source，等 gsb-ack。手機桌面統一此流程為主；
-  // 網址帶資料（startMobileTransfer）與複製全部留備援。
-  var activeTransferCleanup = null;
-  function startTransfer(tsv, onStatus, env) {
-    env = env || {};
-    var addListener = env.addEventListener || function (t, f) { window.addEventListener(t, f); };
-    var removeListener = env.removeEventListener || function (t, f) { window.removeEventListener(t, f); };
-    var setTimer = env.setTimeout || setTimeout;
-    var clearTimer = env.clearTimeout || clearTimeout;
-    var now = env.now || function () { return new Date(); };
-    if (activeTransferCleanup) activeTransferCleanup();
-    var sent = false;
-    var done = false;
-    var timer = null;
-    var peer = null;
-    let expectedPeer = null;
-    let pollTimer = null;
-    function cleanup() {
-      removeListener('message', onMessage);
-      if (timer !== null) clearTimer(timer);
-      if (pollTimer !== null && env.clearInterval) env.clearInterval(pollTimer);
-      if (activeTransferCleanup === cleanup) activeTransferCleanup = null;
-    }
-    function finish(message) {
-      if (done) return;
-      done = true;
-      cleanup();
-      onStatus(message);
-    }
-    function onMessage(event) {
-      if (!event || event.origin !== TRANSFER_ORIGIN || !event.source ||
-          typeof event.source.postMessage !== 'function' || !event.data ||
-          (event.data.game && event.data.game !== TRANSFER_GAME)) return;
-      if (expectedPeer && event.source !== expectedPeer) return;
-      if (peer && event.source !== peer) return;
-      if (event.data.type === 'gsb-ready' && !sent) {
-        peer = event.source;
-        sent = true;
-        peer.postMessage({
-          type: 'gsb-data', game: TRANSFER_GAME, version: 1,
-          format: 'single', tsv: tsv, sentAt: now().toISOString()
-        }, TRANSFER_ORIGIN);
-        onStatus('數據已送出，等待網站確認…');
-      } else if (event.data.type === 'gsb-ack' && peer) {
-        if (event.data.ok) {
-          finish('已傳到網站 ✓ 可以在新視窗看成績了。');
-        } else {
-          var detail = event.data.error || event.data.message || '';
-          finish('網站回報傳輸失敗' + (detail ? '：' + detail : '') +
-            '，請改用下方「備援傳輸（網址/複製）」或「複製全部」貼試算表。');
-        }
-      }
-    }
-    addListener('message', onMessage);
-    activeTransferCleanup = cleanup;
-    timer = setTimer(function () {
-      finish('傳輸未完成（逾時），請改用下方「備援傳輸（網址/複製）」' +
-        '或「複製全部」貼試算表。');
-    }, TRANSFER_TIMEOUT_MS);
-    onStatus('等待網站準備好…（新分頁開啟後會自動傳送）');
-    // 桌面分流（v-24/v-25）：env.openWindow 時在點擊手勢內同步
-    // window.open 唯一具名新分頁（_blank 隱含 noopener 會斷 opener，
-    // 固定具名 target 會重用舊分頁；唯一名兩者都避開）。
-    if (env.openWindow) {
-      var popup = null;
-      try { popup = env.openWindow(TRANSFER_URL); } catch (e) { popup = null; }
-      if (!popup) {
-        finish('新分頁被擋下了，請允許彈出視窗後再按一次，或改用下方' +
-          '「備援傳輸（網址/複製）」或「複製全部」貼試算表。');
-        return false;
-      }
-      expectedPeer = popup;
-      if (env.setInterval) {
-        pollTimer = env.setInterval(function () {
-          if (popup.closed && !done) {
-            finish('小工具視窗已關閉，傳輸未完成，請再按一次「傳到網站看」。');
-          }
-        }, 500);
-      }
-    }
-    return true;
-  }
-
-
-  // 個人版直接傳試算表：同一支 Apps Script、同一組密碼，action
-  // 'chunithmData' 分流寫各自試算表「資料」分頁。公開版不顯示按鈕，個人
-  // 書籤先設 localStorage 旗標才啟用；公開 src 不寫死 URL/密碼/表 ID，
-  // URL 第一次輸入存 localStorage，密碼表單輸入不保存。
+  // 個人版更新表格：同一支 Apps Script、同一組密碼，action
+  // 'chunithmData' 分流寫各自試算表「資料」分頁。Web App URL 已
+  // 內建（使用者要求；倉庫公開、URL 可見，仍需密碼才能寫入），
+  // 密碼由面板表單輸入，不保存。
   var SHEET_RELAY_ACTION = 'chunithmData';
-  var SHEET_RELAY_ENABLED_KEY = 'gsbChunithmSheetRelayEnabled';
-  var SHEET_RELAY_URL_KEY = 'gsbChunithmSheetRelayUrl';
+  var SHEET_RELAY_URL = 'https://script.google.com/macros/s/AKfycbyAYTGEnJKPSN74SeL3NQXq9aflZDc7vedKFeN1finEtdoTGEG0c6Mp-0BnAooxF-E/exec';
+  var OVERVIEW_URL = 'https://hot-ice-cream.github.io/ChunithmList/';
   function sheetRelayEnabled(env) {
-    env = env || {};
-    if (env.enabled === false) return false;
-    return true; // 個人版預設開啟直接傳試算表
-    try {
-      var storage = env.localStorage ||
-        (typeof localStorage !== 'undefined' ? localStorage : null);
-      return !!storage && storage.getItem(SHEET_RELAY_ENABLED_KEY) === '1';
-    } catch (e) { return false; }
+    return !env || env.enabled !== false; // 個人版預設開啟
   }
   function validateSheetRelayUrl(url) {
     var text = String(url || '').trim();
@@ -1085,6 +787,33 @@
       });
   }
 
+
+  // 更新表格並開啟網頁：點擊當下同步預開分頁（避免非同步送出後被
+  // popup 阻擋），成功才導向個人進度總覽；失敗關掉預開分頁，不假裝
+  // 成功。預開被擋時回 opened:false，面板顯示可點的總覽連結。
+  // 密碼只由面板表單傳入，不內建、不保存。
+  function updateSheetAndOpenOverview(tsv, password, env) {
+    env = env || {};
+    if (!password) return Promise.resolve({ ok: false, error: '請輸入密碼' });
+    var openWindow = env.openWindow || function (u) { return window.open(u, '_blank'); };
+    var send = env.sendSheetData || sendSheetData;
+    var win = null;
+    try { win = openWindow('about:blank'); } catch (e) { win = null; }
+    return send(tsv, password, SHEET_RELAY_URL, env).then(function (result) {
+      if (result.ok) {
+        if (win && !win.closed) {
+          win.location.href = OVERVIEW_URL;
+          result.opened = true;
+        } else {
+          result.opened = false;
+        }
+      } else if (win && !win.closed) {
+        win.close();
+      }
+      return result;
+    });
+  }
+
   // ------------------------------------------------------------ 面板 UI
 
   let panel = null;
@@ -1106,8 +835,7 @@
       + '<div data-gsb-status style="margin-top:8px;color:#c9cedb"></div>'
       + '<div data-gsb-log style="margin-top:6px;font-size:12.5px;color:#9aa3b5;white-space:pre-wrap"></div>'
       + '<div data-gsb-buttons style="margin-top:10px;display:flex;flex-wrap:wrap;gap:8px"></div>'
-      // 貼上說明預設隱藏：錯誤頁面／抓取中不顯示，
-      // renderButtons（成功或部分成功可複製）才顯示。
+      // 說明預設隱藏：錯誤頁面／抓取中不顯示，renderButtons 才顯示。
       + '<div data-gsb-note style="display:none;margin-top:10px;font-size:12.5px;color:#9aa3b5;white-space:pre-wrap"></div>';
     document.body.appendChild(panel);
     panel.querySelector('[data-gsb-close]').addEventListener('click', () => panel.remove());
@@ -1121,174 +849,41 @@
     const el = panel && panel.querySelector('[data-gsb-log]');
     if (el) el.textContent += (el.textContent ? '\n' : '') + text;
   }
-  async function copyText(text) {
-    try {
-      if (navigator.clipboard && window.isSecureContext) {
-        await navigator.clipboard.writeText(text);
-        return true;
-      }
-      throw new Error('clipboard API unavailable');
-    } catch (e) {
-      // fallback：暫時 textarea + execCommand
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.cssText = 'position:fixed;left:-9999px;top:0';
-      document.body.appendChild(ta);
-      ta.focus();
-      ta.select();
-      let ok = false;
-      try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
-      ta.remove();
-      return ok;
-    }
-  }
-  // 手機先同步複製（execCommand 在點擊手勢內），成功後立刻開新分頁
-  // 才不會被彈出視窗攔截；同步失敗才退回 Clipboard API。
-  function copyTextSync(text) {
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    ta.setAttribute('readonly', '');
-    ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
-    document.body.appendChild(ta);
-    ta.focus();
-    ta.select();
-    try { ta.setSelectionRange(0, text.length); } catch (e) { /* 部分瀏覽器不支援 */ }
-    let ok = false;
-    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
-    ta.remove();
-    return ok;
-  }
-  async function copyTextForMobile(text) {
-    if (copyTextSync(text)) return true;
-    return copyText(text);
-  }
   function renderButtons(packData, warnings) {
-    // 單包格式只有一顆「複製全部」；部分段落失敗也照樣產出，
-    // 缺什麼寫在警告裡，由使用者決定要不要貼。
+    // 個人版只留密碼欄 + 主按鈕：更新表格成功後開啟進度總覽。
     const box = panel.querySelector('[data-gsb-buttons]');
     box.innerHTML = '';
     const tsv = buildPack(packData);
-    const scored = buildAllSongsRows(packData.diffRows, packData.worldsEndRows).length;
-    const label = `複製全部（全曲有成績 ${scored} 首・稱號 ${(packData.trophyRows || []).length} 筆）`;
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.style.cssText = 'background:#3b82f6;color:#fff;border:1px solid #3b82f6;border-radius:8px;'
-      + 'padding:12px 14px;cursor:pointer;font-size:14px;font-weight:700';
-    btn.textContent = label;
-    btn.addEventListener('click', async () => {
-      const ok = await copyText(tsv);
-      btn.textContent = ok ? '已複製全部，去「資料」分頁清空舊內容後點 A1 貼上' : '複製失敗，請再點一次';
-      setTimeout(() => { btn.textContent = label; }, 2600);
-    });
-    box.appendChild(btn);
-    // 傳到網站看：一鍵 postMessage 單包到公開小工具，不經試算表。
-    // tsv 與複製全部共用同一變數，逐字相同。
-    // MMBL 式真連結：真實 <a 唯一具名 target>、無 noopener，
-    // 使用者點開小工具保留 opener；點擊先註冊監聽（不
-    // preventDefault），網站 ready 後才傳 TSV。手機桌面統一。
-    const transferBtn = document.createElement('a');
-    transferBtn.href = TRANSFER_URL;
-    transferBtn.target = uniqueTransferTarget();
-        transferBtn.style.cssText = 'display:inline-block;background:#177245;color:#fff;'
-      + 'border:1px solid #177245;border-radius:8px;padding:12px 14px;cursor:pointer;'
-      + 'font-size:14px;font-weight:700;text-decoration:none;text-align:center';
-    transferBtn.textContent = '傳到網站看';
-    const transferStatus = document.createElement('div');
-    transferStatus.style.cssText = 'width:100%;font-size:12.5px;color:#9aa3b5';
-    transferStatus.textContent = '點「傳到網站看」開新分頁，網站準備好會自動收到成績。';
-    const showTransfer = (message) => { transferStatus.textContent = message; };
-    transferBtn.addEventListener('click', (event) => {
-      if (!isMobileDevice()) {
-        event.preventDefault();
-        startTransfer(tsv, showTransfer, {
-          openWindow: (u) => window.open(u, uniqueTransferTarget()),
-          setInterval: (f, ms) => window.setInterval(f, ms),
-          clearInterval: (id) => window.clearInterval(id),
-        });
-      } else {
-        transferBtn.target = uniqueTransferTarget();
-        startTransfer(tsv, showTransfer);
-      }
-    });
-    box.appendChild(transferBtn);
-    // 備援傳輸：網址帶資料同分頁跳轉，不支援/太長退回複製貼上。
-    const fallbackBtn = document.createElement('button');
-    fallbackBtn.type = 'button';
-    fallbackBtn.style.cssText = 'background:#2a2e37;color:#c9cedb;border:1px solid #454b59;'
-      + 'border-radius:8px;padding:12px 14px;cursor:pointer;font-size:13px';
-    fallbackBtn.textContent = '備援傳輸（網址/複製）';
-    fallbackBtn.addEventListener('click', () => {
-      startMobileTransfer(tsv, showTransfer, { copyText: copyTextForMobile });
-    });
-    box.appendChild(fallbackBtn);
-    box.appendChild(transferStatus);
-    // 個人版直接傳試算表：旗標才顯示，公開版不變。
-    if (sheetRelayEnabled()) {
-      const sheetBtn = document.createElement('button');
-      sheetBtn.type = 'button';
-      sheetBtn.textContent = '直接傳到試算表';
-      sheetBtn.style.cssText = 'background:#7c3aed;color:#fff;border:none;border-radius:8px;padding:12px 14px;cursor:pointer;font-size:14px;font-weight:700';
-      const sheetForm = document.createElement('form');
-      sheetForm.style.cssText = 'display:none;width:100%';
-      sheetForm.innerHTML = '<label style="display:block;font-size:13px;color:#9aa3b5">Apps Script Web App URL' +
-        '<input id="gsb-sheet-url" type="url" autocomplete="url" placeholder="https://script.google.com/macros/s/…/exec" style="width:100%;box-sizing:border-box;margin-top:4px;padding:10px;border:1px solid #454b59;border-radius:8px;background:#141a26;color:#f2f3f5"></label>' +
-        '<input type="text" name="username" autocomplete="username" value="chunithm-sheet" style="display:none" aria-hidden="true" tabindex="-1">' +
-        '<label style="display:block;font-size:13px;color:#9aa3b5;margin-top:8px">密碼（與妮姬陣容回寫同一組）' +
-        '<input id="gsb-sheet-password" name="password" type="password" autocomplete="current-password" style="width:100%;box-sizing:border-box;margin-top:4px;padding:10px;border:1px solid #454b59;border-radius:8px;background:#141a26;color:#f2f3f5"></label>' +
-        '<button type="submit" style="margin-top:10px;background:#7c3aed;color:#fff;border:none;border-radius:8px;padding:12px;cursor:pointer;font-size:14px;font-weight:700">送出到「資料」分頁</button>' +
-        '<div style="margin-top:6px;color:#9aa3b5;font-size:13px">會清空 CHUNITHM 試算表「資料」分頁舊內容後整包寫入。URL 只存在這台裝置瀏覽器，密碼不保存（可讓 Chrome 記住）。</div>';
-      const sheetUrl = sheetForm.querySelector('#gsb-sheet-url');
-      const sheetPw = sheetForm.querySelector('#gsb-sheet-password');
-      try { sheetUrl.value = localStorage.getItem(SHEET_RELAY_URL_KEY) || ''; } catch (e) {}
-      sheetBtn.addEventListener('click', () => {
-        sheetForm.style.display = sheetForm.style.display === 'none' ? '' : 'none';
-        if (sheetForm.style.display === '') (sheetUrl.value ? sheetPw : sheetUrl).focus();
+    const form = document.createElement('form');
+    form.style.cssText = 'width:100%';
+    form.innerHTML = '<input type="text" name="username" autocomplete="username" value="chunithm-sheet" style="display:none" aria-hidden="true" tabindex="-1">'
+      + '<label style="display:block;font-size:13px;color:#9aa3b5">密碼（與妮姬陣容回寫同一組）'
+      + '<input id="gsb-sheet-password" name="password" type="password" autocomplete="current-password" style="width:100%;box-sizing:border-box;margin-top:4px;padding:10px;border:1px solid #454b59;border-radius:8px;background:#141a26;color:#f2f3f5"></label>'
+      + '<button type="submit" style="display:block;width:100%;margin-top:10px;background:#7c3aed;color:#fff;border:none;border-radius:8px;padding:12px;cursor:pointer;font-size:14px;font-weight:700">更新表格並開啟網頁</button>'
+      + '<div data-gsb-update-status style="margin-top:8px;color:#9aa3b5;font-size:13px"></div>'
+      + '<a data-gsb-overview-link href="' + OVERVIEW_URL + '" target="_blank" rel="noopener" style="display:none;margin-top:8px;color:#8ec5ff;font-weight:700">開啟 CHUNITHM 進度總覽 →</a>';
+    const pw = form.querySelector('#gsb-sheet-password');
+    const submitBtn = form.querySelector('button[type="submit"]');
+    const updateStatus = form.querySelector('[data-gsb-update-status]');
+    const overviewLink = form.querySelector('[data-gsb-overview-link]');
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      if (!pw.value) { updateStatus.textContent = '請輸入密碼（與妮姬陣容回寫同一組）。'; pw.focus(); return; }
+      submitBtn.disabled = true;
+      overviewLink.style.display = 'none';
+      updateStatus.textContent = '更新表格中…';
+      updateSheetAndOpenOverview(tsv, pw.value).then((result) => {
+        submitBtn.disabled = false;
+        if (result.ok) {
+          updateStatus.textContent = '已更新表格 ✓ 「資料」分頁寫入 ' + result.rows + ' 列。'
+            + (result.opened ? '已開啟 CHUNITHM 進度總覽。' : '新分頁被擋下了，請點下方連結開啟總覽。');
+          if (!result.opened) overviewLink.style.display = 'inline-block';
+        } else {
+          updateStatus.textContent = '更新表格失敗：' + result.error;
+        }
       });
-      sheetForm.addEventListener('submit', (event) => {
-        event.preventDefault();
-        const url = validateSheetRelayUrl(sheetUrl.value);
-        if (!url) { showTransfer('Web App URL 格式不對，應為 https://script.google.com/macros/s/…/exec'); sheetUrl.focus(); return; }
-        if (!sheetPw.value) { showTransfer('請輸入密碼（與妮姬陣容回寫同一組）。'); sheetPw.focus(); return; }
-        try { localStorage.setItem(SHEET_RELAY_URL_KEY, url); } catch (e) {}
-        showTransfer('直接傳到試算表中…');
-        sendSheetData(tsv, sheetPw.value, url).then((result) => {
-          if (result.ok) { showTransfer('已直接傳到試算表 ✓ 「資料」分頁寫入 ' + result.rows + ' 列。'); sheetForm.style.display = 'none'; }
-          else showTransfer('直接傳試算表失敗：' + result.error);
-        });
-      });
-      box.appendChild(sheetBtn);
-      box.appendChild(sheetForm);
-    }
-    // 分開複製（詳細版）：逐頁按鈕，貼到同名分頁 A1（先清空舊內容）。
-    const detailBox = document.createElement('div');
-    detailBox.style.cssText = 'width:100%;margin-top:6px';
-    const detailTitle = document.createElement('div');
-    detailTitle.style.cssText = 'font-weight:700;margin-bottom:4px';
-    detailTitle.textContent = '分開複製（詳細版）';
-    detailBox.appendChild(detailTitle);
-    const detailHint = document.createElement('div');
-    detailHint.style.cssText = 'font-size:12.5px;color:#9aa3b5;margin-bottom:6px';
-    detailHint.textContent = '逐頁複製貼到同名分頁（先清空舊內容，再點 A1 貼上）；'
-      + '各難度含分類/版本/等級/定數/評級/單曲Rating，方便直接讀表。';
-    detailBox.appendChild(detailHint);
-    const detailBtns = document.createElement('div');
-    detailBtns.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px';
-    for (const page of buildDetailPages(packData)) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.style.cssText = 'background:#2a2e37;color:#f2f3f5;border:1px solid #454b59;'
-        + 'border-radius:8px;padding:10px 12px;cursor:pointer;font-size:13px';
-      const label = page.name;
-      b.textContent = label;
-      b.addEventListener('click', async () => {
-        const ok = await copyText(toTSV(page.rows));
-        b.textContent = ok ? `已複製「${page.name}」✓ 貼到同名分頁 A1` : '複製失敗，請再點一次';
-        setTimeout(() => { b.textContent = label; }, 2600);
-      });
-      detailBtns.appendChild(b);
-    }
-    detailBox.appendChild(detailBtns);
-    box.appendChild(detailBox);
+    });
+    box.appendChild(form);
     const note = panel.querySelector('[data-gsb-note]');
     note.style.display = '';
     note.textContent = PACK_HINT
@@ -1313,7 +908,7 @@
     }
     const ctx = { lastRequestAt: 0, lastToken: '', log: panelLog };
     // 單包資料邊抓邊累積：中途失敗（含 session 過期）時，
-    // 已抓到的部分仍可組一包複製，不整包放棄。
+    // 已抓到的部分仍可組一包更新表格，不整包放棄。
     const packData = {
       player: null, best: [], recent: [], diffRows: {},
       worldsEndRows: [], gateStatus: {}, trophyRows: [],
@@ -1339,14 +934,14 @@
       }
       ctx.log(`BEST ${packData.best.length}（應 30）/ NEW ${packData.recent.length}（應 20）`);
       if (packData.best.length !== 30 || packData.recent.length !== 20) {
-        warnings.push(`BEST ${packData.best.length} / NEW ${packData.recent.length} 筆數不對（應 30/20），貼上前請檢查`);
+        warnings.push(`BEST ${packData.best.length} / NEW ${packData.recent.length} 筆數不對（應 30/20），更新前請檢查`);
       }
 
       for (const diff of DIFFICULTIES) {
         const rows = await scrapeGenreLive(ctx, diff);
         if (rows === null) {
           // 單一難度失敗不整包放棄：資料包照產，[全曲成績] 缺這個難度
-          warnings.push(`${DIFF_SHEET[diff]} 全曲抓取失敗，資料包的 [全曲成績] 不會有這個難度，貼上前請確認`);
+          warnings.push(`${DIFF_SHEET[diff]} 全曲抓取失敗，資料包的 [全曲成績] 不會有這個難度，更新前請確認`);
           packData.diffRows[diff] = [];
           continue;
         }
@@ -1365,7 +960,7 @@
         // 稱號頁只 GET 讀列表，絕不送出 setMain 設定表單
         packData.trophyRows = parseTrophy(await fetchPage(ctx, '稱號', PATHS.trophy));
         ctx.log(`稱號：${packData.trophyRows.length} 筆`);
-        if (packData.trophyRows.length < 100) warnings.push(`稱號只有 ${packData.trophyRows.length} 筆（預期約 163），貼上前請檢查`);
+        if (packData.trophyRows.length < 100) warnings.push(`稱號只有 ${packData.trophyRows.length} 筆（預期約 163），更新前請檢查`);
       } catch (err) {
         if (err.isSessionError) throw err;
         warnings.push(`稱號抓取失敗（${err.message}），資料包的 [稱號] 會是空的`);
@@ -1378,17 +973,17 @@
           LINKED_GATES.map(([g]) => `${g}=${packData.gateStatus[g] || '待確認'}`).join('、')}`);
       } catch (err) {
         // Linked VERSE 抓不到不影響其他段落，解禁狀態維持待確認（同 Python 版）
-        warnings.push(`Linked VERSE 抓取失敗（${err.message}），解禁狀態全部待確認，貼上會覆蓋人工維護的狀態`);
+        warnings.push(`Linked VERSE 抓取失敗（${err.message}），解禁狀態全部待確認，更新會覆蓋人工維護的狀態`);
       }
 
       if (unknownImgs.size) ctx.log(`未辨識圖示 ${unknownImgs.size} 種：${[...unknownImgs].slice(0, 10).join('、')}`);
 
-      setStatus('抓取完成。點「複製全部」，再到試算表「資料」分頁清空舊內容後點 A1 貼上。');
+      setStatus('抓取完成。輸入密碼後按「更新表格並開啟網頁」。');
       renderButtons(packData, warnings);
     } catch (err) {
       setStatus(err.message || String(err), true);
       if (hasPackData(packData)) {
-        panelLog('出錯前已抓到的資料可先複製全部（資料包可能不完整，貼上前請檢查）；其餘請處理問題後重新執行。');
+        panelLog('出錯前已抓到的資料仍可更新表格（資料包可能不完整，更新前請檢查）；其餘請處理問題後重新執行。');
         renderButtons(packData, warnings);
       }
     }
@@ -1398,14 +993,11 @@
     normTitle, parseScore, rankFromScore, ratingBonus, songRating, safeCell, toTSV,
     parseBadges, parsePlayer, parseRatingList, parseGenre, parseWorldsEnd, parseTrophy,
     parseLinkedGateStatus, buildLinkedGateRows, buildAllSongsRows,
-    buildPackRows, buildPack, buildDetailPages, hasPackData, lookupConstants,
+    buildPackRows, buildPack, hasPackData, lookupConstants,
     extractToken, errorCodeOf, isLoginHtml, isSupportedLocation, CHUNITHM_HOME_URL,
-    PACK_SECTIONS, PACK_HEADERS, PACK_HINT, DETAIL_HEADERS, LINKED_GATES, GATE_ICON_HASH,
-    TRANSFER_GAME, TRANSFER_ORIGIN, TRANSFER_URL, TRANSFER_TIMEOUT_MS, uniqueTransferTarget, startTransfer,
-    SHEET_RELAY_ACTION, SHEET_RELAY_ENABLED_KEY, SHEET_RELAY_URL_KEY,
-    sheetRelayEnabled, validateSheetRelayUrl, parseSheetRelayResponse, sendSheetData,
-    MOBILE_TRANSFER_URL, MOBILE_DATA_MAX_URL_LENGTH, encodeGsbData,
-    decodeGsbData, buildMobileDataUrl, isMobileDevice, startMobileTransfer,
+    PACK_SECTIONS, PACK_HEADERS, PACK_HINT, LINKED_GATES, GATE_ICON_HASH,
+    SHEET_RELAY_URL, OVERVIEW_URL, sheetRelayEnabled, validateSheetRelayUrl,
+    parseSheetRelayResponse, sendSheetData, updateSheetAndOpenOverview,
     constantsCount: CONSTANTS.size,
     unknownImgs,
   };

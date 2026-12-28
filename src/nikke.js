@@ -3,8 +3,9 @@
  * 由 GameSync_Share/nikke_sync.py 移植：唯讀抓取，不改任何設定。
  *
  * 使用方式：在已登入的 blablalink.com Shifty Pad 妮姬清單頁執行本程式，
- * 面板會抓取資料，之後按唯一的「複製全部」按鈕，把單包 TSV 貼到
- * 試算表「資料」分頁的 A1（含 1 列表頭，資料第 2 列起）。
+ * 面板會抓取資料，只留密碼欄與「更新表格並開啟網頁」：單包 TSV
+ * 寫入試算表「資料」分頁（含 1 列表頭，資料第 2 列起），成功後
+ * 開啟妮姬進度總覽。
  *   - 單包瘦身格式（2026-12-27 定案）：A:X 共 24 欄，一名角色一列；
  *     前 12 欄為角色／戰力／突破／收藏品／四部位裝備／三技能／造型編號，
  *     後 12 欄為四部位 × option1–3 詞條（原始槽位順序，每格「名稱 數值%」）。
@@ -51,7 +52,7 @@
   'use strict';
   // 版本號：與 build.mjs VERSION 一致（build 會檢查），面板標題顯示；
   // 熱更新版載入的即此檔，看到的版本就是實際跑的版本。
-  const GSB_VERSION = 'v2026.12.28-1p';
+  const GSB_VERSION = 'v2026.12.28-2p';
 
   const API_BASE = 'https://api.blablalink.com';
   const CHARACTERS_URL = API_BASE + '/api/game/proxy/Game/GetUserCharacters';
@@ -79,7 +80,7 @@
     StatDef: '防禦',
   };
 
-  // 單包表頭（24 欄，貼到「資料」分頁 A1）。詞條欄依部位
+  // 單包表頭（24 欄，寫入「資料」分頁）。詞條欄依部位
   // （頭盔／胸甲／護臂／鞋子）× option1–3 原始槽位順序排列。
   const PACK_HEADERS = [
     '角色', '戰力', '突破', '收藏品',
@@ -810,249 +811,15 @@
   }
 
 
-  // 一鍵傳到網站（postMessage，v-22 MMBL 式真連結）：面板連結
-  // 使用者點開小工具，等網站回 gsb-ready 後送單包 TSV（與複製
-  // 全部逐字相同），等 gsb-ack 確認。只接受該 origin、game 相符
-  // 的訊息並鎖定第一個 ready 來源；數據只在兩視窗之間傳，不上傳
-  // 伺服器。逾時退回備援傳輸（網址/複製）或複製貼表。
-  const TRANSFER_GAME = 'nikke';
-  const TRANSFER_ORIGIN = 'https://hot-ice-cream.github.io';
-  const TRANSFER_URL = 'https://hot-ice-cream.github.io/NikkeListPublic/#gsb-transfer';
-  const TRANSFER_TIMEOUT_MS = 60000;
-  // 唯一具名分頁：_blank 在現代 Chrome 隱含 noopener（opener=null、
-  // 網站 ready 送不回）；固定具名 target 又會重用舊分頁。每次點擊
-  // 用 gsb<game><timestamp> 全新名字：不重用、opener 保留。
-  function uniqueTransferTarget() { return 'gsb' + TRANSFER_GAME + Date.now(); }
-
-  // 備援傳輸：網址帶壓縮資料同分頁跳轉（見下），不支援/太長
-  // 退回複製貼上。v-22 起主流程改真連結 postMessage（手機桌面
-  // 統一），此路徑只作面板次要備援。
-  const MOBILE_TRANSFER_URL = TRANSFER_URL.replace('#gsb-transfer', '#gsb-paste');
-  function isMobileDevice(info) {
-    const d = info || {
-      userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
-      maxTouchPoints: typeof navigator !== 'undefined' ? navigator.maxTouchPoints : 0,
-      innerWidth: typeof window !== 'undefined' ? window.innerWidth : 0,
-      coarsePointer: typeof window !== 'undefined' && window.matchMedia
-        ? window.matchMedia('(pointer: coarse)').matches : false,
-    };
-    const ua = String(d.userAgent || '');
-    if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return true;
-    // iPad Safari 桌面模式 UA 像 Mac，靠觸控點分辨。
-    if (/Macintosh/i.test(ua) && (d.maxTouchPoints || 0) > 1) return true;
-    return (d.innerWidth || 0) > 0 && d.innerWidth <= 820
-      && ((d.maxTouchPoints || 0) > 0 || !!d.coarsePointer);
-  }
-    // 手機網址帶資料協定（v-20）：單包 TSV 以 deflate-raw 壓縮、
-  // base64url 編碼，同分頁跳轉小工具 '#gsb-data=v1.' + 編碼；
-  // 網站解壓解析快取後 history.replaceState 清回乾淨網址。
-  // 壓縮不支援或 URL 超過上限，退回複製後開啟 #gsb-paste。
-  var MOBILE_DATA_MAX_URL_LENGTH = 100000;
-  function gsbBytesToBase64Url(bytes) {
-    var binary = '';
-    for (var i = 0; i < bytes.length; i += 0x8000) {
-      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-    }
-    return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  }
-  function gsbBase64UrlToBytes(text) {
-    var b64 = String(text).replace(/-/g, '+').replace(/_/g, '/');
-    while (b64.length % 4) b64 += '=';
-    var binary = atob(b64);
-    var bytes = new Uint8Array(binary.length);
-    for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-    return bytes;
-  }
-  function gsbTransformBytes(bytes, StreamCtor) {
-    var stream = new StreamCtor('deflate-raw');
-    var writer = stream.writable.getWriter();
-    var reader = stream.readable.getReader();
-    var chunks = [];
-    var total = 0;
-    var writing = writer.write(bytes).then(function () { return writer.close(); });
-    function read() {
-      return reader.read().then(function (result) {
-        if (result.done) return null;
-        chunks.push(result.value);
-        total += result.value.length;
-        return read();
-      });
-    }
-    return Promise.all([writing, read()]).then(function () {
-      var out = new Uint8Array(total);
-      var offset = 0;
-      chunks.forEach(function (chunk) { out.set(chunk, offset); offset += chunk.length; });
-      return out;
-    });
-  }
-  function encodeGsbData(tsv, env) {
-    env = env || {};
-    var CS = 'CompressionStream' in env ? env.CompressionStream
-      : (typeof CompressionStream !== 'undefined' ? CompressionStream : null);
-    if (!CS || typeof TextEncoder === 'undefined' || typeof btoa === 'undefined') {
-      return Promise.reject(new Error('compression unsupported'));
-    }
-    return gsbTransformBytes(new TextEncoder().encode(String(tsv)), CS)
-      .then(gsbBytesToBase64Url);
-  }
-  function decodeGsbData(encoded, env) {
-    env = env || {};
-    var DS = 'DecompressionStream' in env ? env.DecompressionStream
-      : (typeof DecompressionStream !== 'undefined' ? DecompressionStream : null);
-    if (!DS || typeof TextDecoder === 'undefined' || typeof atob === 'undefined') {
-      return Promise.reject(new Error('decompression unsupported'));
-    }
-    var text = String(encoded).replace(/^v1\./, '');
-    return gsbTransformBytes(gsbBase64UrlToBytes(text), DS)
-      .then(function (bytes) { return new TextDecoder().decode(bytes); });
-  }
-  function buildMobileDataUrl(tsv, env) {
-    env = env || {};
-    var limit = env.maxUrlLength || MOBILE_DATA_MAX_URL_LENGTH;
-    return encodeGsbData(tsv, env).then(function (encoded) {
-      var url = TRANSFER_URL.replace('#gsb-transfer', '#gsb-data=v1.' + encoded);
-      return url.length > limit ? null : url;
-    }, function () { return null; });
-  }
-  function startMobileTransfer(tsv, onStatus, env) {
-    env = env || {};
-    var copy = env.copyText || function () { return Promise.resolve(false); };
-    var openWindow = env.openWindow || function (u) { return window.open(u, uniqueTransferTarget()); };
-    var navigate = env.navigate || function (u) { window.location.href = u; };
-    onStatus('準備傳到網站…');
-    return buildMobileDataUrl(tsv, env).then(function (url) {
-      if (url) {
-        onStatus('正在開啟小工具…');
-        navigate(url);
-        return { mode: 'url', url: url, copied: false, opened: true, popup: null };
-      }
-      onStatus('網址帶資料不支援或資料太長，改複製全部資料…');
-      return Promise.resolve().then(function () { return copy(tsv); })
-        .then(function (ok) { return !!ok; }, function () { return false; })
-        .then(function (copied) {
-          if (!copied) {
-            onStatus('複製失敗，未開啟小工具。請按「複製全部」手動複製，' +
-              '再開啟小工具按「貼上匯入」。');
-            return { mode: 'copy', copied: false, opened: false, popup: null };
-          }
-          var popup = openWindow(MOBILE_TRANSFER_URL);
-          if (!popup) {
-            onStatus('已複製全部資料 ✓ 新分頁被擋下了，請手動開啟小工具，' +
-              '再按「貼上匯入」長按貼上。');
-            return { mode: 'copy', copied: true, opened: false, popup: null };
-          }
-          onStatus('已複製全部資料 ✓ 已開啟小工具，請在網站按「貼上匯入」，再長按貼上。');
-          return { mode: 'copy', copied: true, opened: true, popup: popup };
-        });
-    });
-  }
-  // MMBL 式真連結傳輸（v-22）：面板「傳到網站看」是真實
-  // <a 唯一具名 target>（無 noopener/noreferrer），
-  // 使用者點連結開小工具新分頁、opener 保留；點擊 handler 先
-  // 註冊 message 監聽（不 preventDefault），網站載入後以
-  // window.opener.postMessage 回 gsb-ready，書籤收到才把單包
-  // TSV 送給 event.source，等 gsb-ack。手機桌面統一此流程為主；
-  // 網址帶資料（startMobileTransfer）與複製全部留備援。
-  var activeTransferCleanup = null;
-  function startTransfer(tsv, onStatus, env) {
-    env = env || {};
-    var addListener = env.addEventListener || function (t, f) { window.addEventListener(t, f); };
-    var removeListener = env.removeEventListener || function (t, f) { window.removeEventListener(t, f); };
-    var setTimer = env.setTimeout || setTimeout;
-    var clearTimer = env.clearTimeout || clearTimeout;
-    var now = env.now || function () { return new Date(); };
-    if (activeTransferCleanup) activeTransferCleanup();
-    var sent = false;
-    var done = false;
-    var timer = null;
-    var peer = null;
-    let expectedPeer = null;
-    let pollTimer = null;
-    function cleanup() {
-      removeListener('message', onMessage);
-      if (timer !== null) clearTimer(timer);
-      if (pollTimer !== null && env.clearInterval) env.clearInterval(pollTimer);
-      if (activeTransferCleanup === cleanup) activeTransferCleanup = null;
-    }
-    function finish(message) {
-      if (done) return;
-      done = true;
-      cleanup();
-      onStatus(message);
-    }
-    function onMessage(event) {
-      if (!event || event.origin !== TRANSFER_ORIGIN || !event.source ||
-          typeof event.source.postMessage !== 'function' || !event.data ||
-          (event.data.game && event.data.game !== TRANSFER_GAME)) return;
-      if (expectedPeer && event.source !== expectedPeer) return;
-      if (peer && event.source !== peer) return;
-      if (event.data.type === 'gsb-ready' && !sent) {
-        peer = event.source;
-        sent = true;
-        peer.postMessage({
-          type: 'gsb-data', game: TRANSFER_GAME, version: 1,
-          format: 'single', tsv: tsv, sentAt: now().toISOString()
-        }, TRANSFER_ORIGIN);
-        onStatus('數據已送出，等待網站確認…');
-      } else if (event.data.type === 'gsb-ack' && peer) {
-        if (event.data.ok) {
-          finish('已傳到網站 ✓ 可以在新視窗看成績了。');
-        } else {
-          var detail = event.data.error || event.data.message || '';
-          finish('網站回報傳輸失敗' + (detail ? '：' + detail : '') +
-            '，請改用下方「備援傳輸（網址/複製）」或「複製全部」貼試算表。');
-        }
-      }
-    }
-    addListener('message', onMessage);
-    activeTransferCleanup = cleanup;
-    timer = setTimer(function () {
-      finish('傳輸未完成（逾時），請改用下方「備援傳輸（網址/複製）」' +
-        '或「複製全部」貼試算表。');
-    }, TRANSFER_TIMEOUT_MS);
-    onStatus('等待網站準備好…（新分頁開啟後會自動傳送）');
-    // 桌面分流（v-24/v-25）：env.openWindow 時在點擊手勢內同步
-    // window.open 唯一具名新分頁（_blank 隱含 noopener 會斷 opener，
-    // 固定具名 target 會重用舊分頁；唯一名兩者都避開）。
-    if (env.openWindow) {
-      var popup = null;
-      try { popup = env.openWindow(TRANSFER_URL); } catch (e) { popup = null; }
-      if (!popup) {
-        finish('新分頁被擋下了，請允許彈出視窗後再按一次，或改用下方' +
-          '「備援傳輸（網址/複製）」或「複製全部」貼試算表。');
-        return false;
-      }
-      expectedPeer = popup;
-      if (env.setInterval) {
-        pollTimer = env.setInterval(function () {
-          if (popup.closed && !done) {
-            finish('小工具視窗已關閉，傳輸未完成，請再按一次「傳到網站看」。');
-          }
-        }, 500);
-      }
-    }
-    return true;
-  }
-
-
-  // 個人版直接傳試算表（v2026.12.28-1p）：共用妮姬陣容回寫同一支
-  // Apps Script 與同一組密碼，新增 action:'nikkeData' 分支寫「資料」
-  // 分頁，陣容回寫流程不動。公開版不顯示此按鈕：個人書籤載入器先設
-  // localStorage 旗標才啟用；公開 src 不寫死個人 Web App URL 或密碼，
-  // URL 由使用者第一次輸入後存 localStorage（blablalink origin），
-  // 密碼每次由面板表單輸入（Chrome 密碼管理員可記住），不存 localStorage。
+  // 個人版更新表格：共用妮姬陣容回寫同一支 Apps Script 與同一組
+  // 密碼，action:'nikkeData' 分支寫「資料」分頁，陣容回寫不動。
+  // Web App URL 已內建（使用者要求；倉庫公開、URL 可見，仍需密碼
+  // 才能寫入），密碼每次由面板表單輸入，不保存。
   const SHEET_RELAY_ACTION = 'nikkeData';
-  const SHEET_RELAY_ENABLED_KEY = 'gsbNikkeSheetRelayEnabled';
-  const SHEET_RELAY_URL_KEY = 'gsbNikkeSheetRelayUrl';
+  const SHEET_RELAY_URL = 'https://script.google.com/macros/s/AKfycbyAYTGEnJKPSN74SeL3NQXq9aflZDc7vedKFeN1finEtdoTGEG0c6Mp-0BnAooxF-E/exec';
+  const OVERVIEW_URL = 'https://hot-ice-cream.github.io/NikkeList/';
   function sheetRelayEnabled(env) {
-    env = env || {};
-    if (env.enabled === false) return false;
-    return true; // 個人版預設開啟直接傳試算表
-    try {
-      const storage = env.localStorage ||
-        (typeof localStorage !== 'undefined' ? localStorage : null);
-      return !!storage && storage.getItem(SHEET_RELAY_ENABLED_KEY) === '1';
-    } catch (e) { return false; }
+    return !env || env.enabled !== false; // 個人版預設開啟
   }
   function validateSheetRelayUrl(url) {
     const text = String(url || '').trim();
@@ -1107,6 +874,33 @@
       });
   }
 
+
+  // 更新表格並開啟網頁：點擊當下同步預開分頁（避免非同步送出後被
+  // popup 阻擋），成功才導向個人進度總覽；失敗關掉預開分頁，不假裝
+  // 成功。預開被擋時回 opened:false，面板顯示可點的總覽連結。
+  // 密碼只由面板表單傳入，不內建、不保存。
+  function updateSheetAndOpenOverview(tsv, password, env) {
+    env = env || {};
+    if (!password) return Promise.resolve({ ok: false, error: '請輸入密碼' });
+    var openWindow = env.openWindow || function (u) { return window.open(u, '_blank'); };
+    var send = env.sendSheetData || sendSheetData;
+    var win = null;
+    try { win = openWindow('about:blank'); } catch (e) { win = null; }
+    return send(tsv, password, SHEET_RELAY_URL, env).then(function (result) {
+      if (result.ok) {
+        if (win && !win.closed) {
+          win.location.href = OVERVIEW_URL;
+          result.opened = true;
+        } else {
+          result.opened = false;
+        }
+      } else if (win && !win.closed) {
+        win.close();
+      }
+      return result;
+    });
+  }
+
   // 暴露純函式供 node 測試（及除錯）；不含任何身份資料。
   const api = {
     NAME_MAP,
@@ -1145,13 +939,8 @@
     makeApiPost,
     isSupportedLocation,
     SHIFTY_PAD_HOME_URL,
-    TRANSFER_GAME, TRANSFER_ORIGIN, TRANSFER_URL,
-    TRANSFER_TIMEOUT_MS, uniqueTransferTarget, startTransfer,
-    SHEET_RELAY_ACTION, SHEET_RELAY_ENABLED_KEY, SHEET_RELAY_URL_KEY,
-    sheetRelayEnabled, validateSheetRelayUrl, parseSheetRelayResponse,
-    sendSheetData,
-    MOBILE_TRANSFER_URL, MOBILE_DATA_MAX_URL_LENGTH, encodeGsbData,
-    decodeGsbData, buildMobileDataUrl, isMobileDevice, startMobileTransfer,
+    SHEET_RELAY_URL, OVERVIEW_URL, sheetRelayEnabled, validateSheetRelayUrl,
+    parseSheetRelayResponse, sendSheetData, updateSheetAndOpenOverview,
   };
   if (typeof window !== 'undefined') window.__GSB_NIKKE__ = api;
   if (globalThis.__GSB_TEST__) return;
@@ -1222,42 +1011,26 @@
     '<div style="margin-top:6px;color:#c6cdd9;font-size:13px">' +
     '會開一個新的妮姬清單視窗，請不要關閉它，擷取到會自動關閉並繼續。' +
     '</div></div>' +
-    // 複製區（按鈕＋貼上說明）預設隱藏：錯誤頁面／未登入／抓取中
-    // 都不顯示，抓取成功才由 showCopyArea() 顯示（2026-12-27 使用者定）。
-    '<div id="gsb-copy-area" style="display:none">' +
-    '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-    '<button id="gsb-copy-all" disabled>複製全部</button>' +
-    // MMBL 式真連結：真實 <a 唯一具名 target>、無 noopener，
-    // 使用者點開小工具保留 opener；成功前 aria-disabled＋不可點。
-    '<a id="gsb-transfer" href="' + TRANSFER_URL + '" target="' + uniqueTransferTarget() + '" ' +
-    'aria-disabled="true">傳到網站看</a>' +
-    '<button id="gsb-transfer-fallback" disabled>備援傳輸（網址/複製）</button>' +
-    // 個人版直接傳試算表：預設隱藏，個人書籤設旗標才顯示（公開版不變）。
-    '<button id="gsb-sheet-relay" disabled style="display:none">直接傳到試算表</button></div>' +
-    '<form id="gsb-sheet-form" style="display:none;margin-top:10px">' +
-    '<label style="display:block;font-size:13px;color:#c6cdd9">Apps Script Web App URL' +
-    '<input id="gsb-sheet-url" type="url" autocomplete="url" ' +
-    'placeholder="https://script.google.com/macros/s/…/exec" ' +
-    'style="width:100%;box-sizing:border-box;margin-top:4px;padding:10px;border-radius:8px;' +
-    'border:1px solid #4a5468;background:#141a26;color:#f2f4f8"></label>' +
+    // 更新區（密碼欄＋主按鈕）預設隱藏：錯誤頁面／未登入／抓取中
+    // 都不顯示，抓取成功才由 showUpdateArea() 顯示。
+    '<div id="gsb-update-area" style="display:none">' +
+    '<form id="gsb-sheet-form">' +
     '<input type="text" name="username" autocomplete="username" value="nikke-sheet" ' +
     'style="display:none" aria-hidden="true" tabindex="-1">' +
-    '<label style="display:block;font-size:13px;color:#c6cdd9;margin-top:8px">密碼（與陣容回寫同一組）' +
+    '<label style="display:block;font-size:13px;color:#c6cdd9">密碼（與陣容回寫同一組）' +
     '<input id="gsb-sheet-password" name="password" type="password" ' +
     'autocomplete="current-password" ' +
     'style="width:100%;box-sizing:border-box;margin-top:4px;padding:10px;border-radius:8px;' +
     'border:1px solid #4a5468;background:#141a26;color:#f2f4f8"></label>' +
-    '<button id="gsb-sheet-submit" type="submit" ' +
-    'style="margin-top:10px;background:#7c3aed;color:#fff;border:none;border-radius:8px;' +
-    'padding:12px;cursor:pointer;font-size:14px;font-weight:700">送出到「資料」分頁</button>' +
+    '<button id="gsb-sheet-submit" type="submit" disabled ' +
+    'style="display:block;width:100%;margin-top:10px;background:#7c3aed;color:#fff;border:none;border-radius:8px;' +
+    'padding:12px;cursor:pointer;font-size:14px;font-weight:700">更新表格並開啟網頁</button>' +
+    '<div id="gsb-update-status" style="margin-top:8px;color:#c6cdd9;font-size:13px"></div>' +
+    '<a id="gsb-overview-link" href="' + OVERVIEW_URL + '" target="_blank" rel="noopener" ' +
+    'style="display:none;margin-top:8px;color:#8ec5ff;font-weight:700">開啟妮姬進度總覽 →</a>' +
     '<div style="margin-top:6px;color:#c6cdd9;font-size:13px">' +
-    '會清空「資料」分頁舊內容後整包寫入，「陣容」分頁不動。' +
-    'URL 只存在這台裝置的瀏覽器，密碼不保存（可讓 Chrome 記住）。</div></form>' +
-    '<div id="gsb-copy-hint" style="margin-top:10px;color:#c6cdd9;font-size:13px">' +
-    '按「傳到網站看」直接把數據傳到公開小工具看，不經試算表；' +
-    '或複製後貼到試算表「資料」分頁的 <b>A1</b>（含表頭）。' +
-    '單包 A:X 共 24 欄，一名角色一列，含戰力／突破／收藏品／裝備／' +
-    '技能／造型編號與 12 欄詞條。本程式只讀取資料，不會更改任何設定。</div></div>' +
+    '會清空「資料」分頁舊內容後整包寫入，「陣容」分頁不動，成功後開啟妮姬進度總覽。' +
+    '密碼不保存（可讓 Chrome 記住）。本程式只讀取資料，不會更改任何設定。</div></form></div>' +
     '<div id="gsb-warnings" style="margin-top:10px;color:#ffd479;' +
     'font-size:13px;white-space:pre-wrap"></div>' +
     '<div id="gsb-diag" style="margin-top:10px;color:#8b94a7;' +
@@ -1266,14 +1039,12 @@
 
   const statusEl = panel.querySelector('#gsb-status');
   const warningsEl = panel.querySelector('#gsb-warnings');
-  const btnCopyAll = panel.querySelector('#gsb-copy-all');
-  const btnTransfer = panel.querySelector('#gsb-transfer');
-  const btnTransferFallback = panel.querySelector('#gsb-transfer-fallback');
-  const btnSheetRelay = panel.querySelector('#gsb-sheet-relay');
   const sheetForm = panel.querySelector('#gsb-sheet-form');
-  const sheetUrlInput = panel.querySelector('#gsb-sheet-url');
   const sheetPasswordInput = panel.querySelector('#gsb-sheet-password');
-  const copyAreaEl = panel.querySelector('#gsb-copy-area');
+  const submitBtn = panel.querySelector('#gsb-sheet-submit');
+  const updateStatusEl = panel.querySelector('#gsb-update-status');
+  const overviewLinkEl = panel.querySelector('#gsb-overview-link');
+  const updateAreaEl = panel.querySelector('#gsb-update-area');
   const popupActionEl = panel.querySelector('#gsb-popup-action');
   const btnPopup = panel.querySelector('#gsb-popup-btn');
   btnPopup.style.cssText = 'background:#3b82f6;color:#fff;border:none;' +
@@ -1283,79 +1054,28 @@
   btnPopup.addEventListener('click', () => {
     openPopupCaptureFromGesture();
   });
-  btnCopyAll.style.cssText = 'background:#3b82f6;color:#fff;border:none;' +
-    'border-radius:8px;padding:12px;cursor:pointer;font-size:14px';
-  btnTransfer.style.cssText = 'display:inline-block;background:#177245;color:#fff;' +
-    'border-radius:8px;padding:12px;cursor:pointer;font-size:14px;font-weight:700;' +
-    'text-decoration:none;text-align:center;pointer-events:none;opacity:.55';
-  btnTransferFallback.style.cssText = 'background:#2a3242;color:#c6cdd9;border:1px solid #4a5468;' +
-    'border-radius:8px;padding:12px;cursor:pointer;font-size:13px';
-  btnSheetRelay.style.cssText = 'background:#7c3aed;color:#fff;border:none;' +
-    'border-radius:8px;padding:12px;cursor:pointer;font-size:14px;font-weight:700';
-  if (sheetRelayEnabled()) {
-    btnSheetRelay.style.display = '';
-    try { sheetUrlInput.value = localStorage.getItem(SHEET_RELAY_URL_KEY) || ''; }
-    catch (e) { /* localStorage 不可用時每次手填 */ }
-  }
-  btnSheetRelay.addEventListener('click', () => {
-    sheetForm.style.display = sheetForm.style.display === 'none' ? '' : 'none';
-    if (sheetForm.style.display === '') {
-      (sheetUrlInput.value ? sheetPasswordInput : sheetUrlInput).focus();
-    }
-  });
   sheetForm.addEventListener('submit', (event) => {
     event.preventDefault();
-    const url = validateSheetRelayUrl(sheetUrlInput.value);
-    if (!url) {
-      setStatus('Web App URL 格式不對，應為 https://script.google.com/macros/s/…/exec');
-      sheetUrlInput.focus();
-      return;
-    }
     if (!sheetPasswordInput.value) {
-      setStatus('請輸入密碼（與陣容回寫同一組）。');
+      updateStatusEl.textContent = '請輸入密碼（與陣容回寫同一組）。';
       sheetPasswordInput.focus();
       return;
     }
-    try { localStorage.setItem(SHEET_RELAY_URL_KEY, url); } catch (e) { /* 略 */ }
-    const submitBtn = panel.querySelector('#gsb-sheet-submit');
     submitBtn.disabled = true;
-    setStatus('直接傳到試算表中…');
-    sendSheetData(state.packTSV, sheetPasswordInput.value, url,
+    overviewLinkEl.style.display = 'none';
+    updateStatusEl.textContent = '更新表格中…';
+    updateSheetAndOpenOverview(state.packTSV, sheetPasswordInput.value,
       { fetch: nativeFetch }).then((result) => {
       submitBtn.disabled = false;
       if (result.ok) {
-        setStatus('已直接傳到試算表 ✓ 「資料」分頁寫入 ' + result.rows +
-          ' 列（含表頭，角色 ' + result.characters + ' 名），「陣容」分頁未動。');
-        sheetForm.style.display = 'none';
+        updateStatusEl.textContent = '已更新表格 ✓ 「資料」分頁寫入 ' + result.rows +
+          ' 列（含表頭，角色 ' + result.characters + ' 名），「陣容」分頁未動。'
+          + (result.opened ? '已開啟妮姬進度總覽。' : '新分頁被擋下了，請點下方連結開啟總覽。');
+        if (!result.opened) overviewLinkEl.style.display = 'inline-block';
       } else {
-        setStatus('直接傳試算表失敗：' + result.error);
+        updateStatusEl.textContent = '更新表格失敗：' + result.error;
       }
     });
-  });
-  // 傳到網站看（MMBL 式真連結）：點擊先註冊監聽（不
-  // preventDefault），網站 ready 後才傳 TSV；手機桌面統一。
-  // tsv 與複製全部同一份 state.packTSV。
-  btnTransfer.addEventListener('click', (event) => {
-    if (btnTransfer.getAttribute('aria-disabled') === 'true') {
-      event.preventDefault();
-      return;
-    }
-    if (!isMobileDevice()) {
-      event.preventDefault();
-      startTransfer(state.packTSV, (message) => setStatus(message), {
-        openWindow: (u) => window.open(u, uniqueTransferTarget()),
-        setInterval: (f, ms) => window.setInterval(f, ms),
-        clearInterval: (id) => window.clearInterval(id),
-      });
-    } else {
-      btnTransfer.target = uniqueTransferTarget();
-      startTransfer(state.packTSV, (message) => setStatus(message));
-    }
-  });
-  // 備援傳輸：網址帶資料同分頁跳轉，不支援/太長退回複製貼上。
-  btnTransferFallback.addEventListener('click', () => {
-    startMobileTransfer(state.packTSV, (message) => setStatus(message),
-      { copyText: copyTextForMobile });
   });
   panel.querySelector('#gsb-close').addEventListener('click', () => {
     state.cancelled = true;
@@ -1374,17 +1094,12 @@
   });
 
   function setStatus(text) { statusEl.textContent = text; }
-  // 抓取成功才顯示複製按鈕＋貼上說明；錯誤頁面／未登入維持隱藏。
-  function showCopyArea() {
-    copyAreaEl.style.display = '';
-    btnCopyAll.disabled = false;
-    btnTransfer.removeAttribute('aria-disabled');
-    btnTransfer.style.pointerEvents = '';
-    btnTransfer.style.opacity = '';
-    btnTransferFallback.disabled = false;
-    btnSheetRelay.disabled = false;
+  // 抓取成功才顯示更新區；錯誤頁面／未登入維持隱藏。
+  function showUpdateArea() {
+    updateAreaEl.style.display = '';
+    submitBtn.disabled = false;
   }
-  function hideCopyArea() { copyAreaEl.style.display = 'none'; }
+  function hideUpdateArea() { updateAreaEl.style.display = 'none'; }
   function showPopupButton() { popupActionEl.style.display = ''; }
   function hidePopupButton() { popupActionEl.style.display = 'none'; }
   // 等待階段（popup 按鈕＋手動指示）的狀態文案；嘗試進行中不覆蓋進度。
@@ -1407,7 +1122,7 @@
     renderDiag();
   }
   function showGotoLink(label) {
-    hideCopyArea();
+    hideUpdateArea();
     const box = panel.querySelector('#gsb-goto');
     box.innerHTML = '';
     const a = document.createElement('a');
@@ -1449,49 +1164,6 @@
     warningsEl.textContent = '提醒：\n' + shown.join('\n') +
       (lines.length > shown.length ? '\n…等共 ' + lines.length + ' 項' : '');
   }
-
-  async function copyText(text, label, quiet) {
-    try {
-      await navigator.clipboard.writeText(text);
-      if (!quiet) setStatus(label + '已複製，請貼到試算表「資料」分頁的 A1。');
-      return true;
-    } catch (e) { /* 改用 fallback */ }
-    const textarea = document.createElement('textarea');
-    textarea.value = text;
-    textarea.style.cssText = 'position:fixed;opacity:0';
-    document.body.appendChild(textarea);
-    textarea.select();
-    let ok = false;
-    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
-    textarea.remove();
-    if (!quiet) {
-      setStatus(ok
-        ? label + '已複製，請貼到試算表「資料」分頁的 A1。'
-        : label + '複製失敗，請確認瀏覽器允許剪貼簿權限後再試一次。');
-    }
-    return ok;
-  }
-  // 手機先同步複製（execCommand 在點擊手勢內），成功後立刻開新分頁
-  // 才不會被彈出視窗攔截；同步失敗才退回 Clipboard API。
-  function copyTextSync(text) {
-    const textarea = document.createElement('textarea');
-    textarea.value = text;
-    textarea.setAttribute('readonly', '');
-    textarea.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
-    document.body.appendChild(textarea);
-    textarea.focus();
-    textarea.select();
-    try { textarea.setSelectionRange(0, text.length); } catch (e) { /* 部分瀏覽器不支援 */ }
-    let ok = false;
-    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
-    textarea.remove();
-    return ok;
-  }
-  async function copyTextForMobile(text) {
-    if (copyTextSync(text)) return true;
-    return copyText(text, '全部資料', true);
-  }
-  btnCopyAll.addEventListener('click', () => copyText(state.packTSV, '全部資料'));
 
   function isLoginOrCaptchaPage() {
     const url = location.href.toLowerCase();
@@ -2200,10 +1872,10 @@
 
     const result = buildPack(characters, details, effects, nameMap);
     state.packTSV = toTSV([PACK_HEADERS, ...result.rows]);
-    showCopyArea();
+    showUpdateArea();
     setStatus('完成：API 角色 ' + nameCodes.length + ' 名，已產生 ' +
       result.rows.length + ' 列。\n' +
-      '按「傳到網站看」直接看，或按「複製全部」貼到試算表「資料」分頁的 A1。');
+      '輸入密碼後按「更新表格並開啟網頁」。');
     setWarnings(result.warnings);
     if (state.restoreHooks) state.restoreHooks();
     renderDiag();
