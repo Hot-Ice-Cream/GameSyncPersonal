@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CHUNITHM 抓分書籤安裝</title>
+<style>
+  @view-transition{navigation:auto}
+  ::view-transition-old(root){animation:vt-out .18s ease both}
+  ::view-transition-new(root){animation:vt-in .28s ease both}
+  @keyframes vt-out{to{opacity:0}}
+  @keyframes vt-in{from{opacity:0}to{opacity:1}}
+  @keyframes page-in{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  :root{--bg:#0b0e1a;--panel:#141a2e;--panel2:#1a2140;--text:#eef1ff;--muted:#a7b0d0;--line:#2a3358}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,"Noto Sans TC",sans-serif;max-width:920px;margin:0 auto;padding:1.2rem 1rem 4rem;line-height:1.7;color:var(--text);
+    background:
+      radial-gradient(700px 380px at 12% -80px,rgba(255,92,138,.28),transparent 60%),
+      radial-gradient(700px 380px at 88% -80px,rgba(34,211,238,.24),transparent 60%),
+      radial-gradient(800px 460px at 50% 115%,rgba(167,139,250,.18),transparent 60%),
+      var(--bg)}
+  a{color:#8ec5ff;transition:color .18s ease}
+  a:hover{color:#c4e0ff}
+  a:focus-visible{outline:2px solid #8ec5ff;outline-offset:3px;border-radius:6px}
+  .hero,.entries,.intro,.notes,.back,.card,.other-games{animation:page-in .5s ease backwards}
+  .entries{animation-delay:.08s}
+  .intro{animation-delay:.16s}
+  .notes{animation-delay:.22s}
+  .card{animation-delay:.06s}
+  .other-games{animation-delay:.18s}
+  code{background:#232b4d;padding:.1em .4em;border-radius:5px;color:#ffd9a0}
+  .hero{text-align:center;padding:2.6rem 1rem 1.6rem}
+  .hero .badge{display:inline-block;padding:.2rem .9rem;border:1px solid var(--line);border-radius:999px;color:var(--muted);font-size:.85rem;background:rgba(20,26,46,.7)}
+  .hero h1{font-size:clamp(2rem,6vw,3.2rem);margin:.6rem 0 .3rem;letter-spacing:.02em;
+    background:linear-gradient(92deg,#ff5c8a,#ffb347 35%,#22d3ee 68%,#a78bfa);
+    -webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero p{color:var(--muted);max-width:640px;margin:.4rem auto}
+  .hero .sub{color:var(--text);font-size:1.08rem}
+  .entries{display:grid;grid-template-columns:repeat(2,1fr);gap:.9rem;margin:1.4rem 0}
+  a.entry{position:relative;display:block;text-decoration:none;color:var(--text);padding:1.6rem 1.2rem 1.3rem;border-radius:18px;
+    background:linear-gradient(160deg,var(--panel2),var(--panel));border:1px solid var(--line);
+    transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+  a.entry::before{content:"";position:absolute;inset:0 0 auto 0;height:5px;border-radius:18px 18px 0 0;
+    background:linear-gradient(90deg,var(--accent),var(--accent2))}
+  a.entry{animation:page-in .5s ease backwards}
+  a.entry:nth-child(2){animation-delay:.07s}
+  a.entry:nth-child(3){animation-delay:.14s}
+  a.entry:nth-child(4){animation-delay:.21s}
+  a.entry:hover,a.entry:focus-visible{transform:translateY(-4px);border-color:var(--accent);box-shadow:0 14px 34px rgba(0,0,0,.45),0 0 0 1px var(--accent) inset}
+  a.entry:active{transform:translateY(-1px) scale(.99)}
+  a.entry .game-name{display:block;font-weight:800;font-size:1.45rem;line-height:1.3}
+  a.entry .game-desc{display:block;color:var(--muted);font-size:.95rem;margin-top:.45rem}
+  a.entry .game-go{display:inline-block;margin-top:.9rem;font-weight:800;color:var(--accent);transition:transform .18s ease,color .18s ease}
+  a.entry:hover .game-go,a.entry:focus-visible .game-go{transform:translateX(4px)}
+  .intro,.notes{background:rgba(20,26,46,.75);border:1px solid var(--line);border-radius:18px;padding:1.1rem 1.3rem;margin:1.4rem 0;
+    transition:border-color .25s ease,box-shadow .25s ease}
+  .intro:hover,.notes:hover{border-color:#3a4670;box-shadow:0 10px 28px rgba(0,0,0,.35)}
+  .intro p{margin:.3rem 0}
+  .notes h2{margin:.2rem 0 .6rem}
+  .notes li{margin:.45rem 0}
+  .back{display:inline-block;margin:1rem 0 .4rem;font-weight:700;text-decoration:none;transition:color .18s ease,transform .18s ease}
+  .back:hover,.back:focus-visible{transform:translateX(-3px)}
+  .card{padding:1.5rem 1.4rem 1.3rem;border:1px solid var(--line);border-top:5px solid var(--accent);border-radius:18px;background:rgba(20,26,46,.85);
+    transition:border-color .25s ease,box-shadow .25s ease}
+  .card:hover{box-shadow:0 16px 38px rgba(0,0,0,.4)}
+  .card h1{margin:.1rem 0 .4rem;font-size:1.9rem}
+  .card h1 .accent{color:var(--accent)}
+  .drag-hint{display:inline-block;color:var(--muted);border:1px dashed var(--line);border-radius:999px;padding:.15rem .8rem;font-size:.9rem;margin:.4rem 0 .7rem}
+  .bm-row{display:flex;flex-wrap:wrap;gap:.7rem;margin:.4rem 0 .8rem}
+  a.bm{display:inline-block;text-decoration:none;padding:.85rem 1.5rem;border-radius:14px;font-weight:800;font-size:1.05rem;cursor:grab;
+    transition:transform .18s ease,box-shadow .18s ease,filter .18s ease}
+  a.bm:active{cursor:grabbing;transform:scale(.98)}
+  a.bm.hot{color:#10131f;background:linear-gradient(92deg,var(--accent),var(--accent2));box-shadow:0 8px 24px rgba(0,0,0,.4)}
+  a.bm.hot:hover,a.bm.hot:focus-visible{transform:translateY(-2px);filter:brightness(1.07);box-shadow:0 14px 32px rgba(0,0,0,.48)}
+  .meta{color:var(--muted);font-size:.92rem}
+  .card p{margin:.55rem 0}
+  ol.steps{list-style:none;counter-reset:step;margin:1rem 0;padding:0}
+  ol.steps li{counter-increment:step;position:relative;padding:.45rem 0 .45rem 3.1rem;margin:.2rem 0}
+  ol.steps li::before{content:counter(step);position:absolute;left:0;top:.35rem;width:2rem;height:2rem;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;font-weight:800;color:#10131f;
+    background:linear-gradient(135deg,var(--accent2,#ffb347),var(--accent,#ff5c8a))}
+  ol.steps li::after{content:"";position:absolute;left:calc(1rem - 1px);top:2.55rem;bottom:-.4rem;width:2px;background:var(--line)}
+  ol.steps li:last-child::after{display:none}
+  .tool-link{display:inline-block;margin-top:.6rem;font-weight:800;text-decoration:none;color:#10131f;
+    background:linear-gradient(92deg,var(--accent),var(--accent2));padding:.6rem 1.2rem;border-radius:999px;
+    transition:transform .18s ease,box-shadow .18s ease,filter .18s ease}
+  .tool-link:hover,.tool-link:focus-visible{transform:translateY(-2px);filter:brightness(1.07);box-shadow:0 12px 28px rgba(0,0,0,.45);color:#10131f}
+  .tool-link:active{transform:scale(.98)}
+  .tool-link.secondary{background:transparent;color:var(--accent);border:2px solid var(--accent);margin-left:.5rem}
+  .tool-link.secondary:hover,.tool-link.secondary:focus-visible{color:var(--accent)}
+  .mobile{margin-top:1.4rem}
+  .mobile h2{margin:.2rem 0 .6rem}
+  .mobile h3{margin:1.1rem 0 .3rem;color:var(--accent)}
+  .copy-row{display:flex;flex-wrap:wrap;gap:.7rem;align-items:center;margin:.6rem 0}
+  button.copy-code{font:inherit;font-weight:800;cursor:pointer;border:none;border-radius:14px;padding:.85rem 1.5rem;color:#10131f;
+    background:linear-gradient(92deg,var(--accent),var(--accent2));box-shadow:0 8px 24px rgba(0,0,0,.4);
+    transition:transform .18s ease,box-shadow .18s ease,filter .18s ease}
+  button.copy-code:hover,button.copy-code:focus-visible{transform:translateY(-2px);filter:brightness(1.07);box-shadow:0 14px 32px rgba(0,0,0,.48)}
+  button.copy-code:active{transform:scale(.98)}
+  .copy-status{color:var(--muted);font-weight:700}
+  textarea.code-box{width:100%;min-height:4.5rem;resize:vertical;border:1px solid var(--line);border-radius:12px;
+    background:#0d1226;color:var(--muted);font:12px/1.5 monospace;padding:.7rem;word-break:break-all}
+  .other-games{margin:1.6rem 0;text-align:center;color:var(--muted)}
+  .other-games a{margin:0 .5rem;font-weight:700;text-decoration:none;transition:color .18s ease}
+  .version{position:fixed;right:12px;bottom:10px;color:var(--muted);font-size:12px;background:rgba(20,26,46,.9);
+    border:1px solid var(--line);border-radius:999px;padding:.2rem .7rem}
+  @media (max-width:640px){
+    .entries{grid-template-columns:1fr}
+    a.bm{flex:1 1 100%;text-align:center;padding:1rem}
+    .card{padding:1.2rem 1rem}
+    .hero{padding-top:1.8rem}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation:none!important;transition:none!important}
+    a.entry:hover,a.bm:hover,.tool-link:hover,.back:hover{transform:none}
+    ::view-transition-old(root),::view-transition-new(root){animation:none!important}
+  }
+</style>
+</head>
+<body>
+
+<a class="back" href="index.html">← 回入口</a>
+<section class="card" style="--accent:#22d3ee;--accent2:#3b82f6">
+  <h1><span class="accent">CHUNITHM</span> 抓分書籤</h1>
+  <span class="drag-hint">把按鈕拖到瀏覽器書籤列 ↑</span>
+  <div class="bm-row">
+  <a class="bm hot" href="javascript:(function(){var u='https://hot-ice-cream.github.io/GameSyncPersonal/src/chunithm.js?t='+Date.now();var done=false;function fail(){var d=document.createElement('div');d.style.cssText='position:fixed;top:12px;right:12px;z-index:2147483647;width:min(340px,calc(100vw - 24px));background:%23fff;color:%23222;border:1px solid %23ccc;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.25);padding:14px 16px;font:14px/1.6 sans-serif;text-align:left';d.innerHTML='⚠ 書籤載入失敗。請確認網路連線、允許彈出視窗，或稍後再試。%3Cbr%3E%3Ca href=%22https://hot-ice-cream.github.io/GameSyncPersonal/%22 target=%22_blank%22 rel=%22noopener%22%3E開啟安裝頁%3C/a%3E %3Cbutton type=%22button%22%3E關閉%3C/button%3E';d.querySelector('button').onclick=function(){d.remove()};document.body.appendChild(d)}function viaFetch(){fetch(u).then(function(r){if(!r.ok)throw new Error(r.status);return r.text()}).then(function(t){(0,eval)(t)}).catch(fail)}var s=document.createElement('script');s.src=u;s.onload=function(){done=true;s.remove()};s.onerror=function(){if(!done){done=true;s.remove();viaFetch()}};setTimeout(function(){if(!done){done=true;s.remove();viaFetch()}},5000);(document.head||document.documentElement).appendChild(s)})()">CHUNITHM 抓分書籤</a>
+  </div>
+  <p class="meta">書籤會自動保持最新，不用重新安裝；載入失敗檢查網路與彈窗。</p>
+  <p>使用頁面：CHUNITHM NET（chunithm-net-eng.com）登入後任一頁</p>
+  <p>內容：單包：基本資料／BEST 30／NEW 20／全曲成績／LinkedGate／稱號，貼「資料」A1；另有詳細版逐頁複製</p>
+  <h2>CHUNITHM 使用步驟</h2>
+  <ol class="steps">
+    <li>顯示書籤列（Chrome：<code>Ctrl+Shift+B</code>），把上方書籤拖到書籤列。</li>
+    <li>登入後到使用頁面按書籤，等抓完，不要連按。</li>
+    <li>點「傳到網站看」開新分頁直接看（網站準備好自動收到成績）；傳不過去用「備援傳輸（網址/複製）」，或「複製全部」貼試算表「資料」A1（先清空或備份）。</li>
+    <li>貼表的人到小工具貼試算表連結查看。</li>
+  </ol>
+  <a class="tool-link" href="https://hot-ice-cream.github.io/ChunithmListPublic/" target="_blank" rel="noopener">開啟CHUNITHM 查分小工具 →</a>
+  <p class="meta">手機也能裝，看下方<a href="#mobile">手機安裝</a>；按錯網站不會抓分。</p>
+</section>
+<section class="notes mobile" id="mobile" style="--accent:#22d3ee;--accent2:#3b82f6">
+  <h2>手機安裝</h2>
+  <p>最簡單是電腦裝好書籤，同步到手機（iCloud／Google 帳號）。不方便用電腦就照下面：先複製程式碼，再把任意一頁加書籤、編輯換掉網址。</p>
+  <div class="copy-row">
+    <button type="button" class="copy-code" data-copy>複製書籤程式碼</button>
+    <span class="copy-status" data-copy-status></span>
+  </div>
+  <textarea class="code-box" data-code readonly rows="2">javascript:(s=document.createElement('script'),s.src='https://hot-ice-cream.github.io/GameSyncPersonal/src/chunithm.js?t='+Date.now(),s.onerror=()=%3Efetch(s.src).then(r=%3Er.text()).then(eval),document.head.append(s))</textarea>
+  <details><summary>備用長碼（一般不用）</summary><textarea class="code-box" readonly>javascript:(function(){var u='https://hot-ice-cream.github.io/GameSyncPersonal/src/chunithm.js?t='+Date.now();var done=false;function fail(){var d=document.createElement('div');d.style.cssText='position:fixed;top:12px;right:12px;z-index:2147483647;width:min(340px,calc(100vw - 24px));background:%23fff;color:%23222;border:1px solid %23ccc;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.25);padding:14px 16px;font:14px/1.6 sans-serif;text-align:left';d.innerHTML='⚠ 書籤載入失敗。請確認網路連線、允許彈出視窗，或稍後再試。%3Cbr%3E%3Ca href=%22https://hot-ice-cream.github.io/GameSyncPersonal/%22 target=%22_blank%22 rel=%22noopener%22%3E開啟安裝頁%3C/a%3E %3Cbutton type=%22button%22%3E關閉%3C/button%3E';d.querySelector('button').onclick=function(){d.remove()};document.body.appendChild(d)}function viaFetch(){fetch(u).then(function(r){if(!r.ok)throw new Error(r.status);return r.text()}).then(function(t){(0,eval)(t)}).catch(fail)}var s=document.createElement('script');s.src=u;s.onload=function(){done=true;s.remove()};s.onerror=function(){if(!done){done=true;s.remove();viaFetch()}};setTimeout(function(){if(!done){done=true;s.remove();viaFetch()}},5000);(document.head||document.documentElement).appendChild(s)})()</textarea></details>
+  <h3>iPhone Safari</h3>
+  <ol class="steps">
+    <li>按上方按鈕複製程式碼。</li>
+    <li>任意頁面按分享 → 加入書籤，名稱改「CHUNITHM 抓分書籤」，儲存。</li>
+    <li>開書籤列表，長按剛存的書籤 → 編輯，刪掉原網址，貼上程式碼（開頭要是 <code>javascript:</code>），儲存。</li>
+    <li>登入遊戲頁，開書籤列表點「CHUNITHM 抓分書籤」。</li>
+  </ol>
+  <h3>Android Chrome</h3>
+  <ol class="steps">
+    <li>按上方按鈕複製程式碼。</li>
+    <li>任意頁面按 ⋮ → 星星加入書籤，點「編輯」，名稱改「CHUNITHM 抓分書籤」，網址刪掉貼上程式碼（開頭要是 <code>javascript:</code>），儲存。</li>
+    <li>登入遊戲頁，點網址列打「CHUNITHM 抓分書籤」，點跳出來、網址開頭是 <code>javascript</code> 的那項（不要從書籤管理員點，不會執行）。</li>
+  </ol>
+  <p class="meta">裝好後可重複用，不用再回來複製；書籤會自動保持最新。</p>
+</section>
+<div class="notes">
+<h2>注意事項</h2>
+<ul>
+  <li>單包只存會變的資料，靜態資料由網站補；詳細版逐頁貼同名分頁。</li>
+  <li>LinkedGate 判讀不到標「待確認」；貼上會覆蓋人工狀態，先備份。</li>
+  <li>曲名以 <code>+</code>／<code>=</code> 開頭會自動加單引號防公式。</li>
+</ul>
+</div>
+<p class="other-games">其他遊戲：<a href="maimai.html">maimai 抓分</a><a href="nikke.html">妮姬 抓分</a></p>
+
+<div class="version">v2026.12.28-1p</div>
+<script>
+document.querySelector('[data-copy]').addEventListener('click', async function () {
+  var box = document.querySelector('[data-code]');
+  var status = document.querySelector('[data-copy-status]');
+  try {
+    await navigator.clipboard.writeText(box.value);
+    status.textContent = '已複製 ✓';
+  } catch (e) {
+    box.focus(); box.select();
+    status.textContent = document.execCommand('copy') ? '已複製 ✓' : '複製失敗，請長按上方程式碼全選複製';
+  }
+});
+</script>
+</body>
+</html>
