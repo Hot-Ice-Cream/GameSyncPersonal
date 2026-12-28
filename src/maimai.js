@@ -28,7 +28,7 @@
   'use strict';
   // 版本號：與 build.mjs VERSION 一致（build 會檢查），面板標題顯示；
   // 熱更新版載入的即此檔，看到的版本就是實際跑的版本。
-  var GSB_VERSION = 'v2026.12.28-5p';
+  var GSB_VERSION = 'v2026.12.28-6p';
 
   // ------------------------------------------------------------------
   // 常數（與 maimai_sync.py / config.py 一致）
@@ -44,6 +44,18 @@
     ['UTAGE', '10']
   ];
   var DIFFICULTY_TABS = DIFFICULTY_DIFFS.map(function (d) { return d[0]; });
+  // 同名歌衝突（2026-12-28 使用者定案試行）：同曲名+同譜面+同難度
+  // 出現多列（如 Link maimai PLUS / ORANGE 都是 STD MASTER）時，
+  // 只對衝突列補抓版本，單包歌曲欄寫「曲名〈版本〉」區分；其餘列
+  // 照舊不帶版本，單包幾乎不變大。版本名與試算表難度分頁 C 欄一致，
+  // 順序即 NET musicVersion 的 version 編號 0..26。
+  var VERSION_PATH = 'record/musicVersion/search/?version=';
+  var VERSION_NAMES = ['maimai', 'maimai PLUS', 'GreeN', 'GreeN PLUS',
+    'ORANGE', 'ORANGE PLUS', 'PiNK', 'PiNK PLUS', 'MURASAKi',
+    'MURASAKi PLUS', 'MiLK', 'MiLK PLUS', 'FiNALE', 'でらっくす',
+    'でらっくす PLUS', 'Splash', 'Splash PLUS', 'UNiVERSE',
+    'UNiVERSE PLUS', 'FESTiVAL', 'FESTiVAL PLUS', 'BUDDiES',
+    'BUDDiES PLUS', 'PRiSM', 'PRiSM PLUS', 'CiRCLE', 'CiRCLE PLUS'];
   // 單包精簡欄位：分類／版本／等級／定數（靜態，網站目錄補）與
   // Rank／DX ✦／DX %（可由達成率／DX分數推導）都不輸出。
   var SCORE_HEADERS = ['歌曲', '譜面', '難度', '達成率', 'FC/AP', 'Sync', 'DX分數'];
@@ -242,6 +254,9 @@
     blocks.forEach(function (block) {
       var nameElem = block.querySelector('.music_name_block');
       var songName = nameElem ? textOf(nameElem) : parseSongName(block);
+      // x0o0x_ 曲名是全形空白（無標題），表/網站以 x0o0x_ 為曲名；
+      // 曲名欄存在但空白時對應 x0o0x_，避免對不到列。
+      if (nameElem && !norm(songName)) songName = 'x0o0x_';
       if (!songName) return;
 
       var rawText = textOf(block);
@@ -477,8 +492,12 @@
 
   function scoreToRow(score) {
     var rate = score['達成率'] || '';
+    // 同名衝突列才帶〈版本〉標記（resolveSameNameVersions 標的），
+    // 解析端只拆尾端〈已知版本名〉，曲名含括號不誤判。
+    var song = score['歌曲'] || '';
+    if (score['同名版本']) song += '〈' + score['同名版本'] + '〉';
     return [
-      score['歌曲'] || '', score['譜面'] || '', score['難度'] || '',
+      song, score['譜面'] || '', score['難度'] || '',
       outputRate(rate), // 達成率固定四位小數、純數字不帶 %
       score['FC/AP'] || '', score['Sync'] || '', score['DX 分數'] || ''
     ];
@@ -596,6 +615,82 @@
     var err = new Error(message);
     err.fatal = true; // 登入失效/驗證碼：同 Python，不重試、直接停止
     return err;
+  }
+
+  // 同名衝突偵測：同曲名+同譜面+同難度多列、且至少一列有成績
+  // （只有一列有成績也要標，否則對列會撞到另一首同名歌）。
+  // 回傳 { 難度: [衝突列...] }，無衝突回空物件、不發任何追加請求。
+  function findSameNameConflicts(scores) {
+    var groups = {};
+    scores.forEach(function (score) {
+      var key = norm(score['歌曲']) + '|' + norm(score['譜面']) + '|' +
+        norm(score['難度']).toUpperCase();
+      (groups[key] = groups[key] || []).push(score);
+    });
+    var byDiff = {};
+    Object.keys(groups).forEach(function (key) {
+      var rows = groups[key];
+      if (rows.length < 2 || !rows.some(isPlayed)) return;
+      var diff = norm(rows[0]['難度']).toUpperCase();
+      byDiff[diff] = (byDiff[diff] || []).concat(rows);
+    });
+    return byDiff;
+  }
+
+  function sameNameSignature(score) {
+    return [norm(score['達成率']), norm(score['DX 分數']),
+      norm(score['等級']), norm(score['FC/AP']), norm(score['Sync'])]
+      .join('|');
+  }
+
+  // 只對衝突難度逐版掃 musicVersion 頁（version=0..26、該難度 diff），
+  // 以曲名+譜面+成績簽名把版本配回衝突列，全部配到就停。
+  // Link（PLUS=1、ORANGE=4）MASTER 只需掃 version 0..4 共 5 個請求。
+  // 配不到的列不標記（照舊輸出、對列可能撞列但不捏造版本），
+  // 失敗不擋整體抓取。回傳追加請求數。
+  function resolveSameNameVersions(scores, fetchPage, baseUrl, progress) {
+    var byDiff = findSameNameConflicts(scores);
+    var diffs = Object.keys(byDiff);
+    if (!diffs.length) return Promise.resolve(0);
+    var requests = 0;
+    var chain = Promise.resolve();
+    diffs.forEach(function (diff) {
+      chain = chain.then(function () {
+        var pending = byDiff[diff].slice();
+        var diffValue = null;
+        DIFFICULTY_DIFFS.forEach(function (pair) {
+          if (pair[0].toUpperCase() === diff) diffValue = pair[1];
+        });
+        if (diffValue === null) return null;
+        progress('同名歌衝突，補抓 ' + diff + ' 版本…');
+        function scan(versionIdx) {
+          if (!pending.length || versionIdx >= VERSION_NAMES.length) {
+            return Promise.resolve();
+          }
+          var url = new URL(VERSION_PATH + versionIdx + '&diff=' +
+            diffValue, baseUrl).href;
+          requests += 1;
+          return fetchPage(url).then(function (page) {
+            var rows = parseBlocks(page.doc, diff);
+            pending = pending.filter(function (target) {
+              var hit = rows.some(function (row) {
+                return norm(row['歌曲']) === norm(target['歌曲']) &&
+                  norm(row['譜面']) === norm(target['譜面']) &&
+                  sameNameSignature(row) === sameNameSignature(target);
+              });
+              if (hit) target['同名版本'] = VERSION_NAMES[versionIdx];
+              return !hit;
+            });
+            return scan(versionIdx + 1);
+          }, function (err) {
+            if (err && err.fatal) throw err;
+            return scan(versionIdx + 1); // 單版失敗跳過，不擋成績
+          });
+        }
+        return scan(0);
+      });
+    });
+    return chain.then(function () { return requests; });
   }
 
   /*
@@ -751,6 +846,9 @@
           });
         });
         return chain;
+      })
+      .then(function () {
+        return resolveSameNameVersions(scores, fetchPage, baseUrl, progress);
       })
       .then(function () {
         if (!scores.some(isPlayed)) {
@@ -1027,6 +1125,9 @@
     isSupportedLocation: isSupportedLocation,
     findNextUrl: findNextUrl,
     scoreToRow: scoreToRow,
+    VERSION_NAMES: VERSION_NAMES,
+    findSameNameConflicts: findSameNameConflicts,
+    resolveSameNameVersions: resolveSameNameVersions,
     completionText: completionText,
     buildPack: buildPack,
     buildBasicRows: buildBasicRows,
