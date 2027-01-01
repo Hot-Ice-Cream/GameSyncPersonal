@@ -32,7 +32,8 @@
   'use strict';
   // 版本號：與 build.mjs VERSION 一致（build 會檢查），面板標題顯示；
   // 熱更新版載入的即此檔，看到的版本就是實際跑的版本。
-  const GSB_VERSION = 'v2027.01.01-7p';
+  const GSB_VERSION = 'v2027.01.01-8p';
+  var GSB_FONT_CSS = '<style>#gsb-chunithm-panel,#gsb-chunithm-panel *{font-family:system-ui,-apple-system,"Segoe UI","Microsoft JhengHei",sans-serif!important;letter-spacing:normal!important;word-spacing:normal!important;font-style:normal!important;font-variant:normal!important;font-feature-settings:normal!important;text-transform:none!important;text-indent:0!important}#gsb-chunithm-panel{width:400px!important;max-width:calc(100vw - 24px)!important;box-sizing:border-box!important;scrollbar-gutter:stable!important;font-size:14px!important;line-height:1.6!important;font-weight:400!important}#gsb-chunithm-panel button,#gsb-chunithm-panel input,#gsb-chunithm-panel select,#gsb-chunithm-panel textarea{font-family:system-ui,-apple-system,"Segoe UI","Microsoft JhengHei",sans-serif!important;letter-spacing:normal!important}#gsb-chunithm-panel input{width:400px!important;max-width:calc(100vw - 24px)!important;box-sizing:border-box!important;scrollbar-gutter:stable!important;font-size:14px!important;line-height:1.6!important;font-weight:400!important}</style>';
 
   // 舊書籤（直接載 src、無新 loader 標記）提示換新版，不擋使用。
   var GSB_OLD_BOOKMARK_NOTICE = globalThis.__GSB_LOADER_V2 ? '' : '<div style="margin:8px 0;padding:8px 10px;border:1px solid #f0b429;border-radius:8px;background:rgba(240,180,41,.15);font-size:13px">書籤有新版，請到<a href="https://hot-ice-cream.github.io/GameSyncPersonal/chunithm.html" target="_blank" rel="noopener">安裝頁重新拖一次</a>（手機重新複製）；舊版仍可繼續使用。</div>';
@@ -830,7 +831,7 @@
       + 'box-shadow:0 8px 32px rgba(0,0,0,.45);text-align:left;box-sizing:border-box';
     // Header flex：標題可縮可換行，關閉鈕（只留 ✕）固定不被壓，
     // 避免標題與關閉鈕重疊（手機窄寬亦然）。
-    panel.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px">'
+    panel.innerHTML = GSB_FONT_CSS + '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px">'
       + '<strong style="flex:1 1 auto;min-width:0;font-size:16px;font-weight:700;overflow-wrap:anywhere">CHUNITHM 抓取 ' + GSB_VERSION + '</strong>'
       + '<button type="button" data-gsb-close aria-label="關閉" title="關閉" style="flex:0 0 auto;white-space:nowrap;'
       + 'background:none;border:none;color:#f2f4f8;font-size:18px;line-height:1.2;padding:2px 4px;cursor:pointer">✕</button></div>' + GSB_OLD_BOOKMARK_NOTICE

@@ -14,11 +14,12 @@
   globalThis.__GSB_LOADER_V2 = 1; // 新版書籤標記：src 偵測不到代表舊書籤
   function panel(h) {
     var d = document.createElement('div');
+    d.id = 'gsb-loader-panel';
     d.style.cssText = 'position:fixed;top:12px;right:12px;z-index:2147483647;'
       + 'width:min(400px,calc(100vw - 24px));background:#1f2430;color:#f2f4f8;box-sizing:border-box;'
       + 'border:1px solid #4a5468;border-radius:12px;box-shadow:0 8px 32px rgba(0,0,0,.45);'
       + 'padding:14px 16px;font:14px/1.6 system-ui,-apple-system,"Segoe UI","Microsoft JhengHei",sans-serif;text-align:left';
-    d.innerHTML = h + ' <button type="button">關閉</button>';
+    d.innerHTML = '<style>#gsb-loader-panel,#gsb-loader-panel *{font-family:system-ui,-apple-system,"Segoe UI","Microsoft JhengHei",sans-serif!important;letter-spacing:normal!important;word-spacing:normal!important;font-style:normal!important;font-variant:normal!important;font-feature-settings:normal!important;text-transform:none!important;text-indent:0!important}#gsb-loader-panel{width:400px!important;max-width:calc(100vw - 24px)!important;box-sizing:border-box!important;scrollbar-gutter:stable!important;font-size:14px!important;line-height:1.6!important;font-weight:400!important}#gsb-loader-panel button,#gsb-loader-panel input,#gsb-loader-panel select,#gsb-loader-panel textarea{font-family:system-ui,-apple-system,"Segoe UI","Microsoft JhengHei",sans-serif!important;letter-spacing:normal!important}#gsb-loader-panel input{width:400px!important;max-width:calc(100vw - 24px)!important;box-sizing:border-box!important;scrollbar-gutter:stable!important;font-size:14px!important;line-height:1.6!important;font-weight:400!important}</style>' + h + ' <button type="button">關閉</button>';
     d.querySelector('button').onclick = function () { d.remove(); };
     document.body.appendChild(d);
   }
