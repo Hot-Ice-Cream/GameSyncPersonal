@@ -1,0 +1,47 @@
+// GameSync 載入器（第二層）：書籤載入本檔，本檔載入 src 主程式。
+// 改這裡不用重拖書籤；書籤只認網域＋本檔網址。
+(function () {
+  var GAMES = {
+    maimai: ['maimaidx-eng.com', 'maimai DX NET', 'https://maimaidx-eng.com/maimai-mobile/'],
+    chunithm: ['chunithm-net-eng.com', 'CHUNITHM NET', 'https://chunithm-net-eng.com/'],
+    nikke: ['www.blablalink.com', 'BlaBlaLink Shifty Pad', 'https://www.blablalink.com/shiftyspad/home'],
+  };
+  var me = (document.currentScript && document.currentScript.src) || '';
+  var base = me.replace(/loader\.js.*$/, '');
+  var g = (me.match(/[?&]g=(\w+)/) || [])[1];
+  var cfg = GAMES[g];
+  if (!cfg) return;
+  globalThis.__GSB_LOADER_V2 = 1; // 新版書籤標記：src 偵測不到代表舊書籤
+  function panel(h) {
+    var d = document.createElement('div');
+    d.style.cssText = 'position:fixed;top:12px;right:12px;z-index:2147483647;'
+      + 'width:min(340px,calc(100vw - 24px));background:#fff;color:#222;'
+      + 'border:1px solid #ccc;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.25);'
+      + 'padding:14px 16px;font:14px/1.6 sans-serif;text-align:left';
+    d.innerHTML = h + ' <button type="button">關閉</button>';
+    d.querySelector('button').onclick = function () { d.remove(); };
+    document.body.appendChild(d);
+  }
+  if (location.hostname !== cfg[0]) {
+    panel('這支書籤要在 ' + cfg[1] + ' 網站使用。<br>'
+      + '<a href="' + cfg[2] + '" target="_blank" rel="noopener">前往 ' + cfg[1] + '</a>');
+    return;
+  }
+  var u = base + 'src/' + g + '.js?t=' + Date.now();
+  var done = false;
+  function fail() {
+    panel('⚠ 書籤載入失敗。請確認網路連線、允許彈出視窗，或稍後再試。<br>'
+      + '<a href="' + cfg[2] + '" target="_blank" rel="noopener">前往官網</a> '
+      + '<a href="' + base + '" target="_blank" rel="noopener">開啟安裝頁</a>');
+  }
+  function viaFetch() {
+    fetch(u).then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
+      .then(function (t) { (0, eval)(t); }).catch(fail);
+  }
+  var s = document.createElement('script');
+  s.src = u;
+  s.onload = function () { done = true; s.remove(); };
+  s.onerror = function () { if (!done) { done = true; s.remove(); viaFetch(); } };
+  setTimeout(function () { if (!done) { done = true; s.remove(); viaFetch(); } }, 5000);
+  (document.head || document.documentElement).appendChild(s);
+})();

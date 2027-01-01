@@ -32,7 +32,10 @@
   'use strict';
   // 版本號：與 build.mjs VERSION 一致（build 會檢查），面板標題顯示；
   // 熱更新版載入的即此檔，看到的版本就是實際跑的版本。
-  const GSB_VERSION = 'v2027.01.01-3p';
+  const GSB_VERSION = 'v2027.01.01-4p';
+
+  // 舊書籤（直接載 src、無新 loader 標記）提示換新版，不擋使用。
+  var GSB_OLD_BOOKMARK_NOTICE = globalThis.__GSB_LOADER_V2 ? '' : '<div style="margin:8px 0;padding:8px 10px;border:1px solid #f0b429;border-radius:8px;background:rgba(240,180,41,.15);font-size:13px">書籤有新版，請到<a href="https://hot-ice-cream.github.io/GameSyncPersonal/chunithm.html" target="_blank" rel="noopener">安裝頁重新拖一次</a>（手機重新複製）；舊版仍可繼續使用。</div>';
 
   const BASE = 'https://chunithm-net-eng.com';
   const CHUNITHM_HOME_URL = BASE + '/mobile/';
@@ -831,7 +834,7 @@
     panel.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">'
       + '<strong style="flex:1 1 auto;min-width:0;font-size:16px;overflow-wrap:anywhere">CHUNITHM 成績抓取 ' + GSB_VERSION + '</strong>'
       + '<button type="button" data-gsb-close aria-label="關閉" title="關閉" style="flex:0 0 auto;white-space:nowrap;'
-      + 'background:none;border:none;color:#f2f3f5;font-size:18px;line-height:1.2;padding:2px 4px;cursor:pointer">✕</button></div>'
+      + 'background:none;border:none;color:#f2f3f5;font-size:18px;line-height:1.2;padding:2px 4px;cursor:pointer">✕</button></div>' + GSB_OLD_BOOKMARK_NOTICE
       + '<div data-gsb-status style="margin-top:8px;color:#c9cedb"></div>'
       + '<div data-gsb-log style="margin-top:6px;font-size:12.5px;color:#9aa3b5;white-space:pre-wrap"></div>'
       + '<div data-gsb-buttons style="margin-top:10px;display:flex;flex-wrap:wrap;gap:8px"></div>'
