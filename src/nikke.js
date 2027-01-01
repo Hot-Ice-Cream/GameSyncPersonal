@@ -3,9 +3,9 @@
  * 由 GameSync_Share/nikke_sync.py 移植：唯讀抓取，不改任何設定。
  *
  * 使用方式：在已登入的 blablalink.com Shifty Pad 妮姬清單頁執行本程式，
- * 面板會抓取資料，只留密碼欄與「更新表格並開啟網頁」：單包 TSV
+ * 面板會抓取資料，只留密碼欄與「更新表格」：單包 TSV
  * 送中繼解析後對列寫回試算表「角色一覽／詞條」分頁，成功後
- * 開啟妮姬進度總覽。
+ * 顯示「開啟網頁」按鈕再點開妮姬進度總覽。
  *   - 單包瘦身格式（2026-12-27 定案）：A:X 共 24 欄，一名角色一列；
  *     前 12 欄為角色／戰力／突破／收藏品／四部位裝備／三技能／造型編號，
  *     後 12 欄為四部位 × option1–3 詞條（原始槽位順序，每格「名稱 數值%」）。
@@ -54,7 +54,7 @@
   'use strict';
   // 版本號：與 build.mjs VERSION 一致（build 會檢查），面板標題顯示；
   // 熱更新版載入的即此檔，看到的版本就是實際跑的版本。
-  const GSB_VERSION = 'v2027.01.01-9p';
+  const GSB_VERSION = 'v2027.01.01-10p';
   var GSB_FONT_CSS = '<style>#gsb-nikke-panel,#gsb-nikke-panel *{font-family:system-ui,-apple-system,"Segoe UI","Microsoft JhengHei",sans-serif!important;letter-spacing:normal!important;word-spacing:normal!important;font-style:normal!important;font-variant:normal!important;font-feature-settings:normal!important;text-transform:none!important;text-indent:0!important;box-sizing:border-box!important}#gsb-nikke-panel{width:400px!important;max-width:calc(100vw - 24px)!important;box-sizing:border-box!important;overflow-x:hidden!important;font-size:14px!important;line-height:1.6!important;font-weight:400!important}#gsb-nikke-panel button,#gsb-nikke-panel input,#gsb-nikke-panel select,#gsb-nikke-panel textarea{font-family:system-ui,-apple-system,"Segoe UI","Microsoft JhengHei",sans-serif!important;letter-spacing:normal!important;max-width:100%!important}#gsb-nikke-panel input{width:100%!important;max-width:100%!important;box-sizing:border-box!important;font-size:14px!important;line-height:1.6!important;font-weight:400!important}</style>';
 
   // 舊書籤（直接載 src、無新 loader 標記）提示換新版，不擋使用。
@@ -939,30 +939,14 @@
   }
 
 
-  // 更新表格並開啟網頁：點擊當下同步預開分頁（避免非同步送出後被
-  // popup 阻擋），成功才導向個人進度總覽；失敗關掉預開分頁，不假裝
-  // 成功。預開被擋時回 opened:false，面板顯示可點的總覽連結。
-  // 密碼只由面板表單傳入，不內建、不保存。
-  function updateSheetAndOpenOverview(tsv, password, env) {
+  // 兩段式：按「更新表格」只上傳，不預開空白頁；成功後面板顯示
+  // 「開啟網頁」按鈕，使用者再點才開總覽（手勢開啟、不被擋）。
+  // 失敗不開網頁，可改密碼重試。密碼只由面板表單傳入，不保存。
+  function updateSheet(tsv, password, env) {
     env = env || {};
     if (!password) return Promise.resolve({ ok: false, error: '請輸入密碼' });
-    var openWindow = env.openWindow || function (u) { return window.open(u, '_blank'); };
     var send = env.sendSheetData || sendSheetData;
-    var win = null;
-    try { win = openWindow('about:blank'); } catch (e) { win = null; }
-    return send(tsv, password, SHEET_RELAY_URL, env).then(function (result) {
-      if (result.ok) {
-        if (win && !win.closed) {
-          win.location.href = OVERVIEW_URL;
-          result.opened = true;
-        } else {
-          result.opened = false;
-        }
-      } else if (win && !win.closed) {
-        win.close();
-      }
-      return result;
-    });
+    return send(tsv, password, SHEET_RELAY_URL, env);
   }
 
   // 暴露純函式供 node 測試（及除錯）；不含任何身份資料。
@@ -1006,7 +990,7 @@
     isSupportedLocation,
     SHIFTY_PAD_HOME_URL,
     SHEET_RELAY_URL, OVERVIEW_URL, sheetRelayEnabled, validateSheetRelayUrl,
-    parseSheetRelayResponse, sendSheetData, updateSheetAndOpenOverview,
+    parseSheetRelayResponse, sendSheetData, updateSheet,
   };
   if (typeof window !== 'undefined') window.__GSB_NIKKE__ = api;
   if (globalThis.__GSB_TEST__) return;
@@ -1093,10 +1077,10 @@
     'border:1px solid #4a5468;background:#141a26;color:#f2f4f8"></label>' +
     '<button id="gsb-sheet-submit" type="submit" disabled ' +
     'style="display:block;width:100%;margin-top:10px;background:#7c3aed;color:#fff;border:none;border-radius:8px;' +
-    'padding:12px;cursor:pointer;font-size:14px;font-weight:700">更新表格並開啟網頁</button>' +
+    'padding:12px;cursor:pointer;font-size:14px;font-weight:700">更新表格</button>' +
     '<div id="gsb-update-status" style="margin-top:8px;color:#9aa3b5;font-size:13px"></div>' +
     '<a id="gsb-overview-link" href="' + OVERVIEW_URL + '" target="_blank" rel="noopener" ' +
-    'style="display:none;margin-top:8px;color:#8ec5ff;font-weight:700">開啟妮姬進度總覽 →</a>' +
+    'style="display:none;margin-top:10px;padding:12px;text-align:center;text-decoration:none;border-radius:8px;background:#177245;color:#fff;font-size:14px;font-weight:700">開啟網頁</a>' +
     '</form></div>' +
     '<div id="gsb-warnings" style="margin-top:10px;color:#ffd479;' +
     'font-size:13px;white-space:pre-wrap"></div>' +
@@ -1131,7 +1115,7 @@
     submitBtn.disabled = true;
     overviewLinkEl.style.display = 'none';
     updateStatusEl.textContent = '更新表格中…';
-    updateSheetAndOpenOverview(state.packTSV, sheetPasswordInput.value,
+    updateSheet(state.packTSV, sheetPasswordInput.value,
       { fetch: nativeFetch }).then((result) => {
       submitBtn.disabled = false;
       if (result.ok) {
@@ -1142,9 +1126,8 @@
               (result.skipped > 5 ? '…' : '') + '）' : '')
           + '，「陣容」分頁未動。'
           + (result.logError ? '（' + result.logError + '，資料已寫入）' : '')
-          + (result.sortError ? '（' + result.sortError + '，資料已寫入、順序未排）' : '')
-          + (result.opened ? '已開啟妮姬進度總覽。' : '新分頁被擋下了，請點下方連結開啟總覽。');
-        if (!result.opened) overviewLinkEl.style.display = 'inline-block';
+          + (result.sortError ? '（' + result.sortError + '，資料已寫入、順序未排）' : '');
+        overviewLinkEl.style.display = 'block';
       } else {
         updateStatusEl.textContent = '更新表格失敗：' + result.error;
       }

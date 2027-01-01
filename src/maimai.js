@@ -6,9 +6,9 @@
  * 本程式以 same-origin fetch（credentials: 'include'，只用 GET、唯讀）
  * 依序抓 home（登入檢查，順手解析卡名與 Rating）、六種難度的 MUSIC GENRE genre=99 頁、
  * 五個稀有度的稱號頁，請求間隔至少 700ms（比照 Python REQUEST_INTERVAL=0.7）。
- * 抓完在頁面上顯示中文面板，只留密碼欄與「更新表格並開啟網頁」：
- * 單包精簡 TSV 送中繼解析後對列寫回試算表原本分頁，成功後
- * 開啟 maimai 進度總覽。單包依序為
+ * 抓完在頁面上顯示中文面板，只留密碼欄與「更新表格」：
+ * 單包精簡 TSV 送中繼解析後對列寫回試算表原本分頁，成功後面板顯示
+ * 「開啟網頁」按鈕再點開 maimai 進度總覽。單包依序為
  * [基本資料]／[全曲成績]／[稱號] 三區段（區段標記在 A 欄、下一列是表頭、
  * 區段之間空一列；稱號抓取失敗時省略 [稱號] 區段，面板會顯示警告）。
  * 全曲成績只含有成績的譜面與精簡欄位（歌曲／譜面／難度／達成率／FC/AP／
@@ -28,7 +28,7 @@
   'use strict';
   // 版本號：與 build.mjs VERSION 一致（build 會檢查），面板標題顯示；
   // 熱更新版載入的即此檔，看到的版本就是實際跑的版本。
-  var GSB_VERSION = 'v2027.01.01-9p';
+  var GSB_VERSION = 'v2027.01.01-10p';
   var GSB_FONT_CSS = '<style>#gsb-maimai-panel,#gsb-maimai-panel *{font-family:system-ui,-apple-system,"Segoe UI","Microsoft JhengHei",sans-serif!important;letter-spacing:normal!important;word-spacing:normal!important;font-style:normal!important;font-variant:normal!important;font-feature-settings:normal!important;text-transform:none!important;text-indent:0!important;box-sizing:border-box!important}#gsb-maimai-panel{width:400px!important;max-width:calc(100vw - 24px)!important;box-sizing:border-box!important;overflow-x:hidden!important;font-size:14px!important;line-height:1.6!important;font-weight:400!important}#gsb-maimai-panel button,#gsb-maimai-panel input,#gsb-maimai-panel select,#gsb-maimai-panel textarea{font-family:system-ui,-apple-system,"Segoe UI","Microsoft JhengHei",sans-serif!important;letter-spacing:normal!important;max-width:100%!important}#gsb-maimai-panel input{width:100%!important;max-width:100%!important;box-sizing:border-box!important;font-size:14px!important;line-height:1.6!important;font-weight:400!important}</style>';
 
   // 舊書籤（直接載 src、無新 loader 標記）提示換新版，不擋使用。
@@ -1025,9 +1025,9 @@
       sheetForm.innerHTML = '<input type="text" name="username" autocomplete="username" value="maimai-sheet" style="display:none" aria-hidden="true" tabindex="-1">'
         + '<label style="display:block;font-size:13px;color:#9aa3b5">密碼'
         + '<input id="gsb-sheet-password" name="password" type="password" autocomplete="current-password" style="width:100%;box-sizing:border-box;margin-top:4px;padding:10px;border:1px solid #4a5468;border-radius:8px;background:#141a26;color:#f2f4f8"></label>'
-        + '<button type="submit" style="display:block;width:100%;margin-top:10px;padding:12px;cursor:pointer;border:none;border-radius:8px;background:#7c3aed;color:#fff;font-size:14px;font-weight:700">更新表格並開啟網頁</button>'
+        + '<button type="submit" style="display:block;width:100%;margin-top:10px;padding:12px;cursor:pointer;border:none;border-radius:8px;background:#7c3aed;color:#fff;font-size:14px;font-weight:700">更新表格</button>'
         + '<div data-gsb-update-status style="margin-top:8px;color:#9aa3b5;font-size:13px"></div>'
-        + '<a data-gsb-overview-link href="' + OVERVIEW_URL + '" target="_blank" rel="noopener" style="display:none;margin-top:8px;font-weight:700">開啟 maimai 進度總覽 →</a>';
+        + '<a data-gsb-overview-link href="' + OVERVIEW_URL + '" target="_blank" rel="noopener" style="display:none;margin-top:10px;padding:12px;text-align:center;text-decoration:none;border-radius:8px;background:#177245;color:#fff;font-size:14px;font-weight:700">開啟網頁</a>';
       var sheetPw = sheetForm.querySelector('#gsb-sheet-password');
       var submitBtn = sheetForm.querySelector('button[type="submit"]');
       var updateStatus = sheetForm.querySelector('[data-gsb-update-status]');
@@ -1038,7 +1038,7 @@
         submitBtn.disabled = true;
         overviewLink.style.display = 'none';
         updateStatus.textContent = '更新表格中…';
-        updateSheetAndOpenOverview(packTsv, sheetPw.value).then(function (res) {
+        updateSheet(packTsv, sheetPw.value).then(function (res) {
           submitBtn.disabled = false;
           if (res.ok) {
             updateStatus.textContent = '已更新表格 ✓ 寫回原本分頁，更新 ' + (res.updated || 0) + ' 筆'
@@ -1046,9 +1046,8 @@
               + (res.skipped ? '、跳過 ' + res.skipped + ' 筆（' +
                   (res.skippedNames || []).slice(0, 5).join('、') +
                   (res.skipped > 5 ? '…' : '') + '）' : '') + '。'
-              + (res.logError ? '（' + res.logError + '，資料已寫入）' : '')
-              + (res.opened ? '已開啟 maimai 進度總覽。' : '新分頁被擋下了，請點下方連結開啟總覽。');
-            if (!res.opened) overviewLink.style.display = 'inline-block';
+              + (res.logError ? '（' + res.logError + '，資料已寫入）' : '');
+            overviewLink.style.display = 'block';
           } else {
             updateStatus.textContent = '更新表格失敗：' + res.error;
           }
@@ -1115,30 +1114,14 @@
   }
 
 
-  // 更新表格並開啟網頁：點擊當下同步預開分頁（避免非同步送出後被
-  // popup 阻擋），成功才導向個人進度總覽；失敗關掉預開分頁，不假裝
-  // 成功。預開被擋時回 opened:false，面板顯示可點的總覽連結。
-  // 密碼只由面板表單傳入，不內建、不保存。
-  function updateSheetAndOpenOverview(tsv, password, env) {
+  // 兩段式：按「更新表格」只上傳，不預開空白頁；成功後面板顯示
+  // 「開啟網頁」按鈕，使用者再點才開總覽（手勢開啟、不被擋）。
+  // 失敗不開網頁，可改密碼重試。密碼只由面板表單傳入，不保存。
+  function updateSheet(tsv, password, env) {
     env = env || {};
     if (!password) return Promise.resolve({ ok: false, error: '請輸入密碼' });
-    var openWindow = env.openWindow || function (u) { return window.open(u, '_blank'); };
     var send = env.sendSheetData || sendSheetData;
-    var win = null;
-    try { win = openWindow('about:blank'); } catch (e) { win = null; }
-    return send(tsv, password, SHEET_RELAY_URL, env).then(function (result) {
-      if (result.ok) {
-        if (win && !win.closed) {
-          win.location.href = OVERVIEW_URL;
-          result.opened = true;
-        } else {
-          result.opened = false;
-        }
-      } else if (win && !win.closed) {
-        win.close();
-      }
-      return result;
-    });
+    return send(tsv, password, SHEET_RELAY_URL, env);
   }
 
   // 供測試取用純解析函式（瀏覽器上即 window.__GSB_MAIMAI__）
@@ -1177,7 +1160,7 @@
     SHEET_RELAY_URL: SHEET_RELAY_URL, OVERVIEW_URL: OVERVIEW_URL,
     validateSheetRelayUrl: validateSheetRelayUrl,
     parseSheetRelayResponse: parseSheetRelayResponse, sendSheetData: sendSheetData,
-    updateSheetAndOpenOverview: updateSheetAndOpenOverview,
+    updateSheet: updateSheet,
   };
   if (typeof window !== 'undefined') window.__GSB_MAIMAI__ = api;
   globalThis.__GSB_MAIMAI__ = api;
