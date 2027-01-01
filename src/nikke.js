@@ -54,7 +54,7 @@
   'use strict';
   // 版本號：與 build.mjs VERSION 一致（build 會檢查），面板標題顯示；
   // 熱更新版載入的即此檔，看到的版本就是實際跑的版本。
-  const GSB_VERSION = 'v2026.12.28-9p';
+  const GSB_VERSION = 'v2026.12.28-10p';
 
   const API_BASE = 'https://api.blablalink.com';
   const CHARACTERS_URL = API_BASE + '/api/game/proxy/Game/GetUserCharacters';
@@ -898,7 +898,7 @@
     try {
       const data = JSON.parse(body);
       if (data && data.ok) {
-        return { ok: true, rows: data.rows || 0, updated: data.updated || 0, skipped: data.skipped || 0, skippedNames: data.skippedNames || [], added: data.added || 0, logError: data.logError || '' };
+        return { ok: true, rows: data.rows || 0, updated: data.updated || 0, skipped: data.skipped || 0, skippedNames: data.skippedNames || [], added: data.added || 0, moved: data.moved || [], logError: data.logError || '' };
       }
       return { ok: false, error: (data && (data.error || data.message)) || 'Apps Script 回報失敗' };
     } catch (e) {
@@ -1132,6 +1132,7 @@
       submitBtn.disabled = false;
       if (result.ok) {
         updateStatusEl.textContent = '已更新表格 ✓ 寫回「已取得／詞條」分頁，更新 ' + (result.updated || 0) + ' 名'
+          + ((result.moved || []).length ? '、新取得：' + result.moved.join('、') : '')
           + (result.skipped ? '、跳過 ' + result.skipped + ' 名（' +
               (result.skippedNames || []).slice(0, 5).join('、') +
               (result.skipped > 5 ? '…' : '') + '）' : '')

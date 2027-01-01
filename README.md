@@ -5,7 +5,7 @@
 原本分頁（不再寫「資料」分頁），成功後開啟對應個人進度總覽。
 公開版 GameSyncBookmarklet 不含此功能、維持原樣；個人版另外開在這裡。
 
-網站：https://hot-ice-cream.github.io/GameSyncPersonal/ （v2026.12.28-8p）
+網站：https://hot-ice-cream.github.io/GameSyncPersonal/ （v2026.12.28-10p）
 
 ## 寫回規則
 
@@ -16,6 +16,10 @@
   等目錄補齊後下次更新就對得到。
 - 例外：新稱號 append 進稱號分頁（maimai「已取得稱號」、
   CHUNITHM「稱號」），不 append 永遠進不來，計入 added。
+- 妮姬新抽到角色（v2026.12.28-10p）：單包有、已取得沒有、
+  「未取得」有的，整列搬到已取得尾端寫動態欄（M-T 公式抄
+  既有列改列號），未取得刪列，計入 added，面板顯示
+  「新取得：名稱」。不在未取得目錄的 SR/R 本體照舊跳過。
 - 妮姬身份（intl_open_id / nikke_area_id）成功驗證後存本機
   localStorage，下次優先使用；身份失效清掉重擷取，網路錯誤不清。
   只存這兩欄、不上傳；清瀏覽器資料或換帳號會重新擷取。
