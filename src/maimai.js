@@ -28,7 +28,7 @@
   'use strict';
   // 版本號：與 build.mjs VERSION 一致（build 會檢查），面板標題顯示；
   // 熱更新版載入的即此檔，看到的版本就是實際跑的版本。
-  var GSB_VERSION = 'v2027.01.01-5p';
+  var GSB_VERSION = 'v2027.01.01-6p';
 
   // 舊書籤（直接載 src、無新 loader 標記）提示換新版，不擋使用。
   var GSB_OLD_BOOKMARK_NOTICE = globalThis.__GSB_LOADER_V2 ? '' : '<div style="margin:8px 0;padding:8px 10px;border:1px solid #f0b429;border-radius:8px;background:rgba(240,180,41,.15);font-size:13px">書籤有新版，請到<a href="https://hot-ice-cream.github.io/GameSyncPersonal/maimai.html" target="_blank" rel="noopener">安裝頁重新拖一次</a>（手機重新複製）；舊版仍可繼續使用。</div>';
@@ -523,7 +523,7 @@
     var who = '';
     if (playerInfo && playerInfo.cardName) who += '卡名：' + playerInfo.cardName + '、';
     if (playerInfo && playerInfo.rating) who += 'Rating ' + playerInfo.rating + '、';
-    return '抓取完成：' + who + '譜面 ' + scores.length + ' 張（有成績 ' + played + ' 筆）' +
+    return '抓取完成：' + who + '有成績 ' + played + ' 筆' +
       (titles ? '、稱號 ' + titles.length + ' 筆' : '') + '。';
   }
 
@@ -1011,11 +1011,6 @@
       bar.style.width = '100%';
       body.innerHTML = '';
 
-      var hint = document.createElement('div');
-      hint.style.cssText = 'margin:6px 0;color:#9aa3b5';
-      hint.textContent = '輸入密碼後按「更新表格並開啟網頁」，會把成績對列寫回試算表原本分頁（基本資料／各難度／已取得稱號），找不到的列跳過並回報，成功後開啟 maimai 進度總覽。';
-      body.appendChild(hint);
-
       if (result.titleError) {
         var warn = document.createElement('div');
         warn.style.cssText = 'color:#ff9d9d;margin:6px 0';
@@ -1028,7 +1023,7 @@
       var sheetForm = document.createElement('form');
       sheetForm.style.cssText = 'margin:6px 0';
       sheetForm.innerHTML = '<input type="text" name="username" autocomplete="username" value="maimai-sheet" style="display:none" aria-hidden="true" tabindex="-1">'
-        + '<label style="display:block;font-size:13px;color:#9aa3b5">密碼（與妮姬陣容回寫同一組）'
+        + '<label style="display:block;font-size:13px;color:#9aa3b5">密碼'
         + '<input id="gsb-sheet-password" name="password" type="password" autocomplete="current-password" style="width:100%;box-sizing:border-box;margin-top:4px;padding:10px;border:1px solid #4a5468;border-radius:8px;background:#141a26;color:#f2f4f8"></label>'
         + '<button type="submit" style="display:block;width:100%;margin-top:10px;padding:12px;cursor:pointer;border:none;border-radius:8px;background:#7c3aed;color:#fff;font-size:14px;font-weight:700">更新表格並開啟網頁</button>'
         + '<div data-gsb-update-status style="margin-top:8px;color:#9aa3b5;font-size:13px"></div>'
@@ -1039,7 +1034,7 @@
       var overviewLink = sheetForm.querySelector('[data-gsb-overview-link]');
       sheetForm.onsubmit = function (event) {
         event.preventDefault();
-        if (!sheetPw.value) { updateStatus.textContent = '請輸入密碼（與妮姬陣容回寫同一組）。'; sheetPw.focus(); return; }
+        if (!sheetPw.value) { updateStatus.textContent = '請輸入密碼。'; sheetPw.focus(); return; }
         submitBtn.disabled = true;
         overviewLink.style.display = 'none';
         updateStatus.textContent = '更新表格中…';
@@ -1088,7 +1083,7 @@
   }
   function parseSheetRelayResponse(text) {
     var body = String(text || '').trim();
-    if (body === 'bad password') return { ok: false, error: '密碼不對（與妮姬陣容回寫同一組密碼）' };
+    if (body === 'bad password') return { ok: false, error: '密碼不對' };
     try {
       var data = JSON.parse(body);
       if (data && data.ok) return { ok: true, rows: data.rows || 0, updated: data.updated || 0, skipped: data.skipped || 0, skippedNames: data.skippedNames || [], added: data.added || 0, logError: data.logError || '', game: data.game || 'maimai' };

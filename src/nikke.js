@@ -54,7 +54,7 @@
   'use strict';
   // 版本號：與 build.mjs VERSION 一致（build 會檢查），面板標題顯示；
   // 熱更新版載入的即此檔，看到的版本就是實際跑的版本。
-  const GSB_VERSION = 'v2027.01.01-5p';
+  const GSB_VERSION = 'v2027.01.01-6p';
 
   // 舊書籤（直接載 src、無新 loader 標記）提示換新版，不擋使用。
   var GSB_OLD_BOOKMARK_NOTICE = globalThis.__GSB_LOADER_V2 ? '' : '<div style="margin:8px 0;padding:8px 10px;border:1px solid #f0b429;border-radius:8px;background:rgba(240,180,41,.15);font-size:13px">書籤有新版，請到<a href="https://hot-ice-cream.github.io/GameSyncPersonal/nikke.html" target="_blank" rel="noopener">安裝頁重新拖一次</a>（手機重新複製）；舊版仍可繼續使用。</div>';
@@ -896,7 +896,7 @@
   function parseSheetRelayResponse(text) {
     const body = String(text || '').trim();
     if (body === 'bad password') {
-      return { ok: false, error: '密碼不對（與陣容回寫同一組密碼）' };
+      return { ok: false, error: '密碼不對' };
     }
     try {
       const data = JSON.parse(body);
@@ -1071,6 +1071,7 @@
     '<button id="gsb-close" style="flex:0 0 auto;white-space:nowrap;background:none;border:none;color:#f2f4f8;' +
     'font-size:18px;line-height:1.2;padding:2px 4px;cursor:pointer" aria-label="關閉" title="關閉">✕</button></div>' + GSB_OLD_BOOKMARK_NOTICE +
     '<div id="gsb-status" style="margin:0;color:#c9cedb;white-space:pre-wrap">準備中…</div>' +
+    '<div style="height:8px;background:#2a3242;border-radius:4px;margin:8px 0;overflow:hidden"><div id="gsb-bar" style="height:100%;width:0;background:#3b82f6;transition:width .3s"></div></div>' +
     '<div id="gsb-goto" style="margin:8px 0"></div>' +
     '<div id="gsb-popup-action" style="margin:8px 0;display:none">' +
     '<button id="gsb-popup-btn">開新視窗擷取身份</button>' +
@@ -1083,7 +1084,7 @@
     '<form id="gsb-sheet-form">' +
     '<input type="text" name="username" autocomplete="username" value="nikke-sheet" ' +
     'style="display:none" aria-hidden="true" tabindex="-1">' +
-    '<label style="display:block;font-size:13px;color:#9aa3b5">密碼（與陣容回寫同一組）' +
+    '<label style="display:block;font-size:13px;color:#9aa3b5">密碼' +
     '<input id="gsb-sheet-password" name="password" type="password" ' +
     'autocomplete="current-password" ' +
     'style="width:100%;box-sizing:border-box;margin-top:4px;padding:10px;border-radius:8px;' +
@@ -1094,9 +1095,7 @@
     '<div id="gsb-update-status" style="margin-top:8px;color:#9aa3b5;font-size:13px"></div>' +
     '<a id="gsb-overview-link" href="' + OVERVIEW_URL + '" target="_blank" rel="noopener" ' +
     'style="display:none;margin-top:8px;color:#8ec5ff;font-weight:700">開啟妮姬進度總覽 →</a>' +
-    '<div style="margin-top:6px;color:#9aa3b5;font-size:13px">' +
-    '會把練度對列寫回「角色一覽／詞條」分頁，找不到的角色跳過並回報，「陣容」分頁不動，成功後開啟妮姬進度總覽。' +
-    '密碼不保存（可讓 Chrome 記住）。本程式只讀取資料，不會更改任何設定。</div></form></div>' +
+    '</form></div>' +
     '<div id="gsb-warnings" style="margin-top:10px;color:#ffd479;' +
     'font-size:13px;white-space:pre-wrap"></div>' +
     '<div id="gsb-diag" style="margin-top:10px;color:#9aa3b5;' +
@@ -1123,7 +1122,7 @@
   sheetForm.addEventListener('submit', (event) => {
     event.preventDefault();
     if (!sheetPasswordInput.value) {
-      updateStatusEl.textContent = '請輸入密碼（與陣容回寫同一組）。';
+      updateStatusEl.textContent = '請輸入密碼。';
       sheetPasswordInput.focus();
       return;
     }
@@ -1166,6 +1165,15 @@
   });
 
   function setStatus(text) { statusEl.textContent = text; }
+  // maimai 同款進度條：依抓取步驟推進，完成滿格。
+  function setProgress(done, total) {
+    const el = panel.querySelector('#gsb-bar');
+    if (el) el.style.width = Math.round(done / total * 100) + '%';
+  }
+  function hideDiag() {
+    const el = panel.querySelector('#gsb-diag');
+    if (el) el.textContent = '';
+  }
   // 抓取成功才顯示更新區；錯誤頁面／未登入維持隱藏。
   function showUpdateArea() {
     updateAreaEl.style.display = '';
@@ -1935,6 +1943,7 @@
       return;
     }
 
+    setProgress(1, 4);
     const { data, identity } = await fetchCharacters();
     const characters = data.characters;
     if (!Array.isArray(characters) || !characters.length) {
@@ -1954,6 +1963,7 @@
       if (Object.keys(built).length) nameMap = { ...built, ...NAME_MAP };
     }
 
+    setProgress(2, 4);
     setStatus('已取得 ' + nameCodes.length + ' 名角色，抓取詳細資料中…');
     await sleep(REQUEST_INTERVAL_MS);
     if (state.cancelled) throw new Error('已取消。');
@@ -1965,16 +1975,16 @@
       throw new Error('GetUserCharacterDetails 的 character_details 格式異常。');
     }
 
+    setProgress(3, 4);
     const result = buildPack(characters, details, effects, nameMap);
     state.packTSV = toTSV([PACK_HEADERS, ...result.rows]);
     showUpdateArea();
-    setStatus('完成：API 角色 ' + nameCodes.length + ' 名，已產生 ' +
-      result.rows.length + ' 列。' +
-      (state.identityNote ? state.identityNote : '') + '\n' +
-      '輸入密碼後按「更新表格並開啟網頁」。');
+    setProgress(4, 4);
+    hideDiag();
+    setStatus('抓取完成：角色 ' + result.rows.length + ' 名。' +
+      (state.identityNote || ''));
     setWarnings(result.warnings);
     if (state.restoreHooks) state.restoreHooks();
-    renderDiag();
   }
 
   run().catch((err) => {
