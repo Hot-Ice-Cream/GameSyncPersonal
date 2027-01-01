@@ -54,7 +54,7 @@
   'use strict';
   // 版本號：與 build.mjs VERSION 一致（build 會檢查），面板標題顯示；
   // 熱更新版載入的即此檔，看到的版本就是實際跑的版本。
-  const GSB_VERSION = 'v2027.01.01-6p';
+  const GSB_VERSION = 'v2027.01.01-7p';
 
   // 舊書籤（直接載 src、無新 loader 標記）提示換新版，不擋使用。
   var GSB_OLD_BOOKMARK_NOTICE = globalThis.__GSB_LOADER_V2 ? '' : '<div style="margin:8px 0;padding:8px 10px;border:1px solid #f0b429;border-radius:8px;background:rgba(240,180,41,.15);font-size:13px">書籤有新版，請到<a href="https://hot-ice-cream.github.io/GameSyncPersonal/nikke.html" target="_blank" rel="noopener">安裝頁重新拖一次</a>（手機重新複製）；舊版仍可繼續使用。</div>';
@@ -1099,7 +1099,7 @@
     '<div id="gsb-warnings" style="margin-top:10px;color:#ffd479;' +
     'font-size:13px;white-space:pre-wrap"></div>' +
     '<div id="gsb-diag" style="margin-top:10px;color:#9aa3b5;' +
-    'font-size:12px;white-space:pre-wrap;word-break:break-all"></div>';
+    'font-size:13px;white-space:pre-wrap;word-break:break-all"></div>';
   document.body.appendChild(panel);
 
   const statusEl = panel.querySelector('#gsb-status');
@@ -1981,8 +1981,7 @@
     showUpdateArea();
     setProgress(4, 4);
     hideDiag();
-    setStatus('抓取完成：角色 ' + result.rows.length + ' 名。' +
-      (state.identityNote || ''));
+    setStatus('抓取完成：角色 ' + result.rows.length + ' 名。');
     setWarnings(result.warnings);
     if (state.restoreHooks) state.restoreHooks();
   }

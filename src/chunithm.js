@@ -32,7 +32,7 @@
   'use strict';
   // 版本號：與 build.mjs VERSION 一致（build 會檢查），面板標題顯示；
   // 熱更新版載入的即此檔，看到的版本就是實際跑的版本。
-  const GSB_VERSION = 'v2027.01.01-6p';
+  const GSB_VERSION = 'v2027.01.01-7p';
 
   // 舊書籤（直接載 src、無新 loader 標記）提示換新版，不擋使用。
   var GSB_OLD_BOOKMARK_NOTICE = globalThis.__GSB_LOADER_V2 ? '' : '<div style="margin:8px 0;padding:8px 10px;border:1px solid #f0b429;border-radius:8px;background:rgba(240,180,41,.15);font-size:13px">書籤有新版，請到<a href="https://hot-ice-cream.github.io/GameSyncPersonal/chunithm.html" target="_blank" rel="noopener">安裝頁重新拖一次</a>（手機重新複製）；舊版仍可繼續使用。</div>';
@@ -857,20 +857,12 @@
     const el = panel && panel.querySelector('[data-gsb-bar]');
     if (el) el.style.width = Math.round(done / total * 100) + '%';
   }
-  // 完成摘要兩行：玩家/Rating、BEST/NEW、各難度有成績、稱號、GATE 解禁數。
+  // 完成摘要只留最關鍵：玩家名＋Rating。
   function completionSummary(d) {
-    const scored = (rows) => (rows || []).filter((r) => r[5]).length;
-    const diffs = DIFFICULTIES.map((diff) =>
-      DIFF_SHEET[diff] + ' ' + scored(d.diffRows[diff])).join(' ');
-    const we = (d.worldsEndRows || []).filter((r) => r[4]).length;
-    const gates = LINKED_GATES.filter(([g]) =>
-      d.gateStatus && d.gateStatus[g] === '已解禁').length;
     const player = d.player || {};
-    return '抓取完成：' + (player['玩家名'] || '') +
-      (player.Rating ? ' Rating ' + player.Rating : '') + '\n' +
-      'BEST ' + d.best.length + '/NEW ' + d.recent.length + '・' + diffs +
-      ' WE ' + we + '・稱號 ' + d.trophyRows.length +
-      '・GATE 解禁 ' + gates + '/' + LINKED_GATES.length;
+    const who = (player['玩家名'] || '') +
+      (player.Rating ? (player['玩家名'] ? ' ' : '') + 'Rating ' + player.Rating : '');
+    return '抓取完成' + (who ? '：' + who : '') + '。';
   }
   function renderButtons(packData, warnings) {
     // 個人版只留密碼欄 + 主按鈕：更新表格成功後開啟進度總覽。
