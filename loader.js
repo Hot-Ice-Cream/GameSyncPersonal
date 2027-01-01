@@ -15,9 +15,9 @@
   function panel(h) {
     var d = document.createElement('div');
     d.style.cssText = 'position:fixed;top:12px;right:12px;z-index:2147483647;'
-      + 'width:min(340px,calc(100vw - 24px));background:#fff;color:#222;'
-      + 'border:1px solid #ccc;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.25);'
-      + 'padding:14px 16px;font:14px/1.6 sans-serif;text-align:left';
+      + 'width:min(400px,calc(100vw - 24px));background:#1f2430;color:#f2f4f8;box-sizing:border-box;'
+      + 'border:1px solid #4a5468;border-radius:12px;box-shadow:0 8px 32px rgba(0,0,0,.45);'
+      + 'padding:14px 16px;font:14px/1.6 system-ui,-apple-system,"Segoe UI","Microsoft JhengHei",sans-serif;text-align:left';
     d.innerHTML = h + ' <button type="button">關閉</button>';
     d.querySelector('button').onclick = function () { d.remove(); };
     document.body.appendChild(d);

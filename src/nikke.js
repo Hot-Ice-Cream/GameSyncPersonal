@@ -54,7 +54,7 @@
   'use strict';
   // 版本號：與 build.mjs VERSION 一致（build 會檢查），面板標題顯示；
   // 熱更新版載入的即此檔，看到的版本就是實際跑的版本。
-  const GSB_VERSION = 'v2027.01.01-4p';
+  const GSB_VERSION = 'v2027.01.01-5p';
 
   // 舊書籤（直接載 src、無新 loader 標記）提示換新版，不擋使用。
   var GSB_OLD_BOOKMARK_NOTICE = globalThis.__GSB_LOADER_V2 ? '' : '<div style="margin:8px 0;padding:8px 10px;border:1px solid #f0b429;border-radius:8px;background:rgba(240,180,41,.15);font-size:13px">書籤有新版，請到<a href="https://hot-ice-cream.github.io/GameSyncPersonal/nikke.html" target="_blank" rel="noopener">安裝頁重新拖一次</a>（手機重新複製）；舊版仍可繼續使用。</div>';
@@ -1057,24 +1057,24 @@
   const panel = document.createElement('div');
   panel.id = 'gsb-nikke-panel';
   panel.style.cssText = [
-    'position:fixed', 'top:16px', 'right:16px', 'z-index:2147483647',
-    'width:min(92vw,420px)', 'max-height:88vh', 'overflow:auto',
+    'position:fixed', 'top:12px', 'right:12px', 'z-index:2147483647',
+    'width:min(400px,calc(100vw - 24px))', 'max-height:calc(100vh - 24px)', 'overflow:auto',
     'background:#1f2430', 'color:#f2f4f8', 'border:1px solid #4a5468',
-    'border-radius:12px', 'padding:16px', 'font:14px/1.6 system-ui,sans-serif',
-    'box-shadow:0 8px 32px rgba(0,0,0,.45)',
+    'border-radius:12px', 'padding:14px 16px', 'font:14px/1.6 system-ui,-apple-system,\"Segoe UI\",\"Microsoft JhengHei\",sans-serif',
+    'box-shadow:0 8px 32px rgba(0,0,0,.45)', 'text-align:left', 'box-sizing:border-box',
   ].join(';');
   panel.innerHTML =
     // Header flex：標題可縮可換行，關閉鈕（只留 ✕）固定不被壓，
     // 避免標題與關閉鈕重疊（手機窄寬亦然）。
-    '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">' +
-    '<strong style="flex:1 1 auto;min-width:0;font-size:16px;overflow-wrap:anywhere">妮姬同步（BlaBlaLink）' + GSB_VERSION + '</strong>' +
+    '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px">' +
+    '<strong style="flex:1 1 auto;min-width:0;font-size:16px;font-weight:700;overflow-wrap:anywhere">妮姬抓取 ' + GSB_VERSION + '</strong>' +
     '<button id="gsb-close" style="flex:0 0 auto;white-space:nowrap;background:none;border:none;color:#f2f4f8;' +
     'font-size:18px;line-height:1.2;padding:2px 4px;cursor:pointer" aria-label="關閉" title="關閉">✕</button></div>' + GSB_OLD_BOOKMARK_NOTICE +
-    '<div id="gsb-status" style="margin:10px 0;white-space:pre-wrap">準備中…</div>' +
+    '<div id="gsb-status" style="margin:0;color:#c9cedb;white-space:pre-wrap">準備中…</div>' +
     '<div id="gsb-goto" style="margin:8px 0"></div>' +
     '<div id="gsb-popup-action" style="margin:8px 0;display:none">' +
     '<button id="gsb-popup-btn">開新視窗擷取身份</button>' +
-    '<div style="margin-top:6px;color:#c6cdd9;font-size:13px">' +
+    '<div style="margin-top:6px;color:#9aa3b5;font-size:13px">' +
     '會開一個新的妮姬清單視窗，請不要關閉它，擷取到會自動關閉並繼續。' +
     '</div></div>' +
     // 更新區（密碼欄＋主按鈕）預設隱藏：錯誤頁面／未登入／抓取中
@@ -1083,7 +1083,7 @@
     '<form id="gsb-sheet-form">' +
     '<input type="text" name="username" autocomplete="username" value="nikke-sheet" ' +
     'style="display:none" aria-hidden="true" tabindex="-1">' +
-    '<label style="display:block;font-size:13px;color:#c6cdd9">密碼（與陣容回寫同一組）' +
+    '<label style="display:block;font-size:13px;color:#9aa3b5">密碼（與陣容回寫同一組）' +
     '<input id="gsb-sheet-password" name="password" type="password" ' +
     'autocomplete="current-password" ' +
     'style="width:100%;box-sizing:border-box;margin-top:4px;padding:10px;border-radius:8px;' +
@@ -1091,15 +1091,15 @@
     '<button id="gsb-sheet-submit" type="submit" disabled ' +
     'style="display:block;width:100%;margin-top:10px;background:#7c3aed;color:#fff;border:none;border-radius:8px;' +
     'padding:12px;cursor:pointer;font-size:14px;font-weight:700">更新表格並開啟網頁</button>' +
-    '<div id="gsb-update-status" style="margin-top:8px;color:#c6cdd9;font-size:13px"></div>' +
+    '<div id="gsb-update-status" style="margin-top:8px;color:#9aa3b5;font-size:13px"></div>' +
     '<a id="gsb-overview-link" href="' + OVERVIEW_URL + '" target="_blank" rel="noopener" ' +
     'style="display:none;margin-top:8px;color:#8ec5ff;font-weight:700">開啟妮姬進度總覽 →</a>' +
-    '<div style="margin-top:6px;color:#c6cdd9;font-size:13px">' +
+    '<div style="margin-top:6px;color:#9aa3b5;font-size:13px">' +
     '會把練度對列寫回「角色一覽／詞條」分頁，找不到的角色跳過並回報，「陣容」分頁不動，成功後開啟妮姬進度總覽。' +
     '密碼不保存（可讓 Chrome 記住）。本程式只讀取資料，不會更改任何設定。</div></form></div>' +
     '<div id="gsb-warnings" style="margin-top:10px;color:#ffd479;' +
     'font-size:13px;white-space:pre-wrap"></div>' +
-    '<div id="gsb-diag" style="margin-top:10px;color:#8b94a7;' +
+    '<div id="gsb-diag" style="margin-top:10px;color:#9aa3b5;' +
     'font-size:12px;white-space:pre-wrap;word-break:break-all"></div>';
   document.body.appendChild(panel);
 
@@ -1114,7 +1114,7 @@
   const popupActionEl = panel.querySelector('#gsb-popup-action');
   const btnPopup = panel.querySelector('#gsb-popup-btn');
   btnPopup.style.cssText = 'background:#3b82f6;color:#fff;border:none;' +
-    'border-radius:8px;padding:12px;cursor:pointer;font-size:14px';
+    'border-radius:8px;padding:12px 14px;cursor:pointer;font-size:14px;font-weight:700';
   // popup 必須在使用者點擊的 handler 內同步 window.open，
   // await 之後才開會被瀏覽器擋（2026-12-27 15:39 實測 blocked）。
   btnPopup.addEventListener('click', () => {
@@ -1201,10 +1201,10 @@
     a.href = SHIFTY_PAD_HOME_URL;
     a.textContent = label || '前往 Shifty Pad 網站';
     a.style.cssText = 'display:inline-block;background:#3b82f6;color:#fff;' +
-      'text-decoration:none;border-radius:8px;padding:12px 14px;font-weight:700';
+      'text-decoration:none;border-radius:8px;padding:12px 14px;font-size:14px;font-weight:700';
     box.appendChild(a);
     const hint = document.createElement('div');
-    hint.style.cssText = 'margin-top:6px;color:#c6cdd9;font-size:13px';
+    hint.style.cssText = 'margin-top:6px;color:#9aa3b5;font-size:13px';
     hint.textContent = '進去後點「妮姬圖鑑」到妮姬清單頁登入、看得到角色後，再按一次書籤。';
     box.appendChild(hint);
   }

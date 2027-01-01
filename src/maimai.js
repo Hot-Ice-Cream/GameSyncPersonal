@@ -28,7 +28,7 @@
   'use strict';
   // 版本號：與 build.mjs VERSION 一致（build 會檢查），面板標題顯示；
   // 熱更新版載入的即此檔，看到的版本就是實際跑的版本。
-  var GSB_VERSION = 'v2027.01.01-4p';
+  var GSB_VERSION = 'v2027.01.01-5p';
 
   // 舊書籤（直接載 src、無新 loader 標記）提示換新版，不擋使用。
   var GSB_OLD_BOOKMARK_NOTICE = globalThis.__GSB_LOADER_V2 ? '' : '<div style="margin:8px 0;padding:8px 10px;border:1px solid #f0b429;border-radius:8px;background:rgba(240,180,41,.15);font-size:13px">書籤有新版，請到<a href="https://hot-ice-cream.github.io/GameSyncPersonal/maimai.html" target="_blank" rel="noopener">安裝頁重新拖一次</a>（手機重新複製）；舊版仍可繼續使用。</div>';
@@ -930,19 +930,19 @@
     panel.id = 'gsb-maimai-panel';
     panel.style.cssText = [
       'position:fixed', 'top:12px', 'right:12px', 'z-index:2147483647',
-      'width:min(340px,calc(100vw - 24px))', 'max-height:calc(100vh - 24px)',
-      'overflow:auto', 'background:#fff', 'color:#222', 'border:1px solid #ccc',
-      'border-radius:12px', 'box-shadow:0 8px 30px rgba(0,0,0,.25)',
-      'padding:14px 16px', 'font:14px/1.6 sans-serif', 'text-align:left'
+      'width:min(400px,calc(100vw - 24px))', 'max-height:calc(100vh - 24px)',
+      'overflow:auto', 'background:#1f2430', 'color:#f2f4f8', 'border:1px solid #4a5468',
+      'border-radius:12px', 'box-shadow:0 8px 32px rgba(0,0,0,.45)',
+      'padding:14px 16px', 'font:14px/1.6 system-ui,-apple-system,\"Segoe UI\",\"Microsoft JhengHei\",sans-serif', 'text-align:left', 'box-sizing:border-box'
     ].join(';');
 
     // Header 用 flex：標題可縮可換行，關閉鈕固定不被壓，
     // 避免標題（含版本號）與右上關閉鈕重疊（手機窄寬亦然）。
     var header = document.createElement('div');
-    header.style.cssText = 'display:flex;align-items:flex-start;gap:8px;margin-bottom:6px';
+    header.style.cssText = 'display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px';
     var title = document.createElement('div');
-    title.textContent = 'maimai 成績同步 ' + GSB_VERSION;
-    title.style.cssText = 'flex:1 1 auto;min-width:0;font-size:16px;font-weight:bold;overflow-wrap:anywhere';
+    title.textContent = 'maimai 抓取 ' + GSB_VERSION;
+    title.style.cssText = 'flex:1 1 auto;min-width:0;font-size:16px;font-weight:700;overflow-wrap:anywhere';
     header.appendChild(title);
 
     var closeBtn = document.createElement('button');
@@ -961,13 +961,14 @@
     if (GSB_OLD_BOOKMARK_NOTICE) { var nb = document.createElement('div'); nb.innerHTML = GSB_OLD_BOOKMARK_NOTICE; panel.appendChild(nb); }
 
     var status = document.createElement('div');
+    status.style.cssText = 'margin:0;color:#c9cedb;white-space:pre-wrap';
     status.textContent = '準備中…';
     panel.appendChild(status);
 
     var barWrap = document.createElement('div');
-    barWrap.style.cssText = 'height:8px;background:#eee;border-radius:4px;margin:8px 0;overflow:hidden';
+    barWrap.style.cssText = 'height:8px;background:#2a3242;border-radius:4px;margin:8px 0;overflow:hidden';
     var bar = document.createElement('div');
-    bar.style.cssText = 'height:100%;width:0;background:#f39c12;transition:width .3s';
+    bar.style.cssText = 'height:100%;width:0;background:#3b82f6;transition:width .3s';
     barWrap.appendChild(bar);
     panel.appendChild(barWrap);
 
@@ -980,7 +981,7 @@
       bar.style.width = '0';
       body.innerHTML = '';
       var err = document.createElement('div');
-      err.style.cssText = 'color:#c0392b;white-space:pre-wrap';
+      err.style.cssText = 'color:#ff9d9d;white-space:pre-wrap';
       err.textContent = '⚠ ' + message;
       body.appendChild(err);
     }
@@ -992,8 +993,8 @@
       var go = document.createElement('a');
       go.href = BASE_URL;
       go.textContent = '前往 maimai DX NET 網站';
-      go.style.cssText = 'display:inline-block;margin-top:10px;background:#f39c12;' +
-        'color:#fff;text-decoration:none;border-radius:8px;padding:8px 14px;font-weight:bold';
+      go.style.cssText = 'display:inline-block;margin-top:10px;background:#3b82f6;' +
+        'color:#fff;text-decoration:none;border-radius:8px;padding:12px 14px;font-size:14px;font-weight:700';
       body.appendChild(go);
       return;
     }
@@ -1011,13 +1012,13 @@
       body.innerHTML = '';
 
       var hint = document.createElement('div');
-      hint.style.cssText = 'margin:6px 0;color:#555';
+      hint.style.cssText = 'margin:6px 0;color:#9aa3b5';
       hint.textContent = '輸入密碼後按「更新表格並開啟網頁」，會把成績對列寫回試算表原本分頁（基本資料／各難度／已取得稱號），找不到的列跳過並回報，成功後開啟 maimai 進度總覽。';
       body.appendChild(hint);
 
       if (result.titleError) {
         var warn = document.createElement('div');
-        warn.style.cssText = 'color:#c0392b;margin:6px 0';
+        warn.style.cssText = 'color:#ff9d9d;margin:6px 0';
         warn.textContent = '⚠ 稱號抓取失敗，本次略過 [稱號] 區段（成績不受影響）：' +
           result.titleError;
         body.appendChild(warn);
@@ -1027,11 +1028,11 @@
       var sheetForm = document.createElement('form');
       sheetForm.style.cssText = 'margin:6px 0';
       sheetForm.innerHTML = '<input type="text" name="username" autocomplete="username" value="maimai-sheet" style="display:none" aria-hidden="true" tabindex="-1">'
-        + '<label style="display:block;font-size:13px;color:#555">密碼（與妮姬陣容回寫同一組）'
-        + '<input id="gsb-sheet-password" name="password" type="password" autocomplete="current-password" style="width:100%;box-sizing:border-box;margin-top:4px;padding:10px;border:1px solid #bbb;border-radius:8px"></label>'
-        + '<button type="submit" style="display:block;width:100%;margin-top:10px;padding:12px;cursor:pointer;border:none;border-radius:8px;background:#7c3aed;color:#fff;font-weight:bold">更新表格並開啟網頁</button>'
-        + '<div data-gsb-update-status style="margin-top:8px;color:#555;font-size:13px"></div>'
-        + '<a data-gsb-overview-link href="' + OVERVIEW_URL + '" target="_blank" rel="noopener" style="display:none;margin-top:8px;font-weight:bold">開啟 maimai 進度總覽 →</a>';
+        + '<label style="display:block;font-size:13px;color:#9aa3b5">密碼（與妮姬陣容回寫同一組）'
+        + '<input id="gsb-sheet-password" name="password" type="password" autocomplete="current-password" style="width:100%;box-sizing:border-box;margin-top:4px;padding:10px;border:1px solid #4a5468;border-radius:8px;background:#141a26;color:#f2f4f8"></label>'
+        + '<button type="submit" style="display:block;width:100%;margin-top:10px;padding:12px;cursor:pointer;border:none;border-radius:8px;background:#7c3aed;color:#fff;font-size:14px;font-weight:700">更新表格並開啟網頁</button>'
+        + '<div data-gsb-update-status style="margin-top:8px;color:#9aa3b5;font-size:13px"></div>'
+        + '<a data-gsb-overview-link href="' + OVERVIEW_URL + '" target="_blank" rel="noopener" style="display:none;margin-top:8px;font-weight:700">開啟 maimai 進度總覽 →</a>';
       var sheetPw = sheetForm.querySelector('#gsb-sheet-password');
       var submitBtn = sheetForm.querySelector('button[type="submit"]');
       var updateStatus = sheetForm.querySelector('[data-gsb-update-status]');
